@@ -1,4 +1,4 @@
-import { Button, CheckBox, ComboBox, Slider, ListView } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, Slider, ListView, LineEdit } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Qwertium";
@@ -27,6 +27,19 @@ export component AppWindow inherits Window {
     in property <string> profile_version;
     in property <int> profile_java;
 
+    in-out property <bool> show_settings: false;
+    in-out property <string> login;
+    in-out property <string> password;
+    in-out property <bool> remember_login: false;
+    in property <bool> authenticated: false;
+    in property <string> username;
+    in property <[string]> saved_logins;
+    in-out property <int> saved_index: 0;
+    callback sign_in();
+    callback restore_session(int);
+    callback forget_session(int);
+    callback sign_out();
+
     VerticalLayout {
         padding: 36px;
         spacing: 20px;
@@ -49,6 +62,9 @@ export component AppWindow inherits Window {
             }
         }
 
+        Button { text: root.show_settings ? @tr("Account") : @tr("Settings"); clicked => { root.show_settings = !root.show_settings; } }
+        if root.show_settings: VerticalLayout {
+            spacing: 12px;
         Text {
             text: @tr("Game location");
             color: #c5ccda;
@@ -126,6 +142,26 @@ export component AppWindow inherits Window {
             color: #9fc8a7;
         }
 
+        }
+        if !root.show_settings: VerticalLayout {
+            spacing: 12px;
+            if !root.authenticated: VerticalLayout {
+                spacing: 12px;
+                LineEdit { placeholder-text: @tr("Login"); text <=> root.login; enabled: !root.servers_busy; }
+                LineEdit { placeholder-text: @tr("Password"); text <=> root.password; input-type: InputType.password; enabled: !root.servers_busy; }
+                CheckBox { text: @tr("Remember login and password in system vault"); checked <=> root.remember_login; enabled: !root.servers_busy; }
+                Button { text: @tr("Sign in"); enabled: !root.servers_busy; clicked => { root.sign_in(); } }
+                if root.saved_logins.length > 0: HorizontalLayout {
+                    ComboBox { model: root.saved_logins; current-index <=> root.saved_index; enabled: !root.servers_busy; }
+                    Button { text: @tr("Use saved login"); enabled: !root.servers_busy; clicked => { root.restore_session(root.saved_index); } }
+                    Button { text: @tr("Forget"); enabled: !root.servers_busy; clicked => { root.forget_session(root.saved_index); } }
+                }
+            }
+            if root.authenticated: HorizontalLayout {
+                Text { text: @tr("Signed in: {}", root.username); color: #c5ccda; }
+                Button { text: @tr("Sign out"); enabled: !root.servers_busy; clicked => { root.sign_out(); } }
+            }
+        }
         HorizontalLayout {
             Text { text: @tr("Servers"); color: #c5ccda; font-size: 18px; }
             Button {
@@ -149,7 +185,15 @@ export component AppWindow inherits Window {
                 : root.servers_status == 7 ? @tr("Request rejected. Sign-in may be required.")
                 : root.servers_status == 8 ? @tr("Request cancelled")
                 : root.servers_status == 9 ? @tr("Loading profile…")
-                : root.servers_status == 10 ? @tr("Server selected: {}", root.selected_server) : "";
+                : root.servers_status == 10 ? @tr("Server selected: {}", root.selected_server)
+                : root.servers_status == 11 ? @tr("Signing in…")
+                : root.servers_status == 12 ? @tr("Signed in")
+                : root.servers_status == 13 ? @tr("Signed out")
+                : root.servers_status == 14 ? @tr("Launcher verification failed")
+                : root.servers_status == 15 ? @tr("Check login and password")
+                : root.servers_status == 16 ? @tr("Saved login removed")
+                : root.servers_status == 17 ? @tr("System credential vault unavailable")
+                : root.servers_status == 18 ? @tr("Signed in; could not save login in system vault") : "";
             color: #c5ccda;
             wrap: word-wrap;
         }

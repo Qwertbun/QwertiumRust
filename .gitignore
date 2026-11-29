@@ -30,6 +30,7 @@
 .env.*
 !.env.example
 *.pem
+!/public.pem
 *.key
 *.p12
 *.pfx

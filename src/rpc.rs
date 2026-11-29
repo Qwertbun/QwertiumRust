@@ -1,0 +1,171 @@
+#![forbid(unsafe_code)]
+
+use futures_util::{SinkExt, StreamExt};
+use rsa::{BoxedUint, Pkcs1v15Sign, PublicKey, pkcs8::DecodePublicKey, traits::PublicKeyParts};
+use serde::{Deserialize, de::DeserializeOwned};
+use tokio::net::TcpStream;
+use tokio_tungstenite::{
+    MaybeTlsStream, WebSocketStream, client_async_tls_with_config,
+    tungstenite::{Message, client::IntoClientRequest, protocol::WebSocketConfig},
+};
+
+pub const ENDPOINT: &str = "wss://owa.mine-souls.ru:1370/ws";
+
+#[derive(Debug, Clone, Copy)]
+pub enum Failure {
+    Connection,
+    Timeout,
+    Response,
+    Rejected,
+    Cancelled,
+    Verification,
+    Credentials,
+    Storage,
+}
+
+impl Failure {
+    pub fn status(self) -> i32 {
+        match self {
+            Self::Connection => 4,
+            Self::Timeout => 5,
+            Self::Response => 6,
+            Self::Rejected => 7,
+            Self::Cancelled => 8,
+            Self::Verification => 14,
+            Self::Credentials => 15,
+            Self::Storage => 17,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Response {
+    id: Option<serde_json::Value>,
+    result: Option<serde_json::Value>,
+    error: Option<serde_json::Value>,
+}
+
+#[derive(Default)]
+pub struct Client {
+    socket: Option<WebSocketStream<MaybeTlsStream<TcpStream>>>,
+    next_id: u64,
+}
+
+impl Client {
+    pub fn disconnect(&mut self) {
+        self.socket = None;
+    }
+
+    pub async fn request<T: DeserializeOwned>(
+        &mut self,
+        method: &str,
+        params: Option<serde_json::Value>,
+    ) -> Result<T, Failure> {
+        if self.socket.is_none() {
+            let request = ENDPOINT
+                .into_client_request()
+                .map_err(|_| Failure::Connection)?;
+            let addresses: Vec<_> = tokio::net::lookup_host((
+                request.uri().host().ok_or(Failure::Connection)?,
+                request.uri().port_u16().unwrap_or(443),
+            ))
+            .await
+            .map_err(|_| Failure::Connection)?
+            .collect();
+            let stream = TcpStream::connect(addresses.as_slice())
+                .await
+                .map_err(|_| Failure::Connection)?;
+            let config = WebSocketConfig::default()
+                .max_message_size(Some(1024 * 1024))
+                .max_frame_size(Some(1024 * 1024));
+            self.socket = Some(
+                client_async_tls_with_config(request, stream, Some(config), None)
+                    .await
+                    .map_err(|_| Failure::Connection)?
+                    .0,
+            );
+            #[derive(Deserialize)]
+            struct Challenge {
+                token: String,
+            }
+            let challenge: Challenge = self
+                .send("verify", Some(serde_json::json!({"stage":1})))
+                .await?;
+            let token = respond_to_challenge(&challenge.token)?;
+            let _: serde_json::Value = self
+                .send("verify", Some(serde_json::json!({"stage":2,"token":token})))
+                .await?;
+        }
+        self.send(method, params).await
+    }
+
+    async fn send<T: DeserializeOwned>(
+        &mut self,
+        method: &str,
+        params: Option<serde_json::Value>,
+    ) -> Result<T, Failure> {
+        self.next_id = self.next_id.wrapping_add(1);
+        let id = self.next_id.to_string();
+        let mut payload = serde_json::json!({"id":id,"method":method});
+        if let Some(params) = params {
+            payload["params"] = params;
+        }
+        let socket = self.socket.as_mut().ok_or(Failure::Connection)?;
+        socket
+            .send(Message::Text(payload.to_string().into()))
+            .await
+            .map_err(|_| Failure::Connection)?;
+        while let Some(message) = socket.next().await {
+            match message.map_err(|_| Failure::Connection)? {
+                Message::Text(text) => {
+                    let response: Response =
+                        serde_json::from_str(&text).map_err(|_| Failure::Response)?;
+                    if response.id.as_ref().and_then(|v| v.as_str()) != Some(&id) {
+                        continue;
+                    }
+                    if response.error.is_some() {
+                        return Err(Failure::Rejected);
+                    }
+                    return serde_json::from_value(response.result.ok_or(Failure::Response)?)
+                        .map_err(|_| Failure::Response);
+                }
+                Message::Ping(_) => socket.flush().await.map_err(|_| Failure::Connection)?,
+                Message::Close(_) => return Err(Failure::Connection),
+                _ => {}
+            }
+        }
+        Err(Failure::Connection)
+    }
+}
+
+fn respond_to_challenge(token: &str) -> Result<String, Failure> {
+    let key = PublicKey::from_public_key_pem(include_str!("../public.pem"))
+        .map_err(|_| Failure::Verification)?;
+    let signature = hex::decode(token).map_err(|_| Failure::Verification)?;
+    if signature.len() != key.size() {
+        return Err(Failure::Verification);
+    }
+    let representative = BoxedUint::from_be_slice(&signature, key.n().as_ref().bits_precision())
+        .map_err(|_| Failure::Verification)?;
+    if &representative >= key.n().as_ref() {
+        return Err(Failure::Verification);
+    }
+    // Node publicDecrypt recovers an unprefixed PKCS#1 v1.5 message. The
+    // library verifies the complete padding before we use the recovered data.
+    let encoded = rsa::hazmat::rsa_encrypt(&key, &representative)
+        .map_err(|_| Failure::Verification)?
+        .to_be_bytes();
+    let separator = encoded
+        .iter()
+        .skip(2)
+        .position(|b| *b == 0)
+        .map(|i| i + 2)
+        .ok_or(Failure::Verification)?;
+    let data = &encoded[separator + 1..];
+    key.verify(Pkcs1v15Sign::new_unprefixed(), data, &signature)
+        .map_err(|_| Failure::Verification)?;
+    let encrypted = key
+        .oaep_encrypt::<sha1::Sha1>(data)
+        .map_err(|_| Failure::Verification)?;
+    Ok(hex::encode(encrypted))
+}

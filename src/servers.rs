@@ -1,112 +1,22 @@
 #![forbid(unsafe_code)]
 
-use std::{thread, time::Duration};
-
-use futures_util::{SinkExt, StreamExt};
-use serde::{Deserialize, de::DeserializeOwned};
-use slint::{ComponentHandle, ModelRc, VecModel};
-use tokio::{net::TcpStream, sync::mpsc};
-use tokio_tungstenite::{
-    client_async_tls_with_config,
-    tungstenite::{Message, client::IntoClientRequest, protocol::WebSocketConfig},
-};
-
 use crate::{
     AppWindow,
+    auth::{Credentials, SavedLogins, Session},
     profile::{Profile, Server},
+    rpc::{Client, ENDPOINT, Failure},
 };
-
-const ENDPOINT: &str = "wss://owa.mine-souls.ru:1370/ws";
-const REQUEST_ID: &str = "servers-1";
-const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
-
-#[derive(Debug, Clone, Copy)]
-enum Failure {
-    Connection,
-    Timeout,
-    Response,
-    Rejected,
-    Cancelled,
-}
-
-impl Failure {
-    fn status(self) -> i32 {
-        match self {
-            Self::Connection => 4,
-            Self::Timeout => 5,
-            Self::Response => 6,
-            Self::Rejected => 7,
-            Self::Cancelled => 8,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-struct Response {
-    id: Option<serde_json::Value>,
-    result: Option<serde_json::Value>,
-    error: Option<serde_json::Value>,
-}
-
-async fn fetch<T: DeserializeOwned>(
-    method: &str,
-    params: Option<serde_json::Value>,
-) -> Result<T, Failure> {
-    tracing::info!("Connecting to launcher API");
-    let config = WebSocketConfig::default()
-        .max_message_size(Some(1024 * 1024))
-        .max_frame_size(Some(1024 * 1024));
-    let request = ENDPOINT
-        .into_client_request()
-        .map_err(|_| Failure::Connection)?;
-    let host = request.uri().host().ok_or(Failure::Connection)?;
-    let port = request.uri().port_u16().unwrap_or(443);
-    let addresses: Vec<_> = tokio::net::lookup_host((host, port))
-        .await
-        .map_err(|_| Failure::Connection)?
-        .collect();
-    tracing::info!("Launcher API name resolved");
-    let stream = TcpStream::connect(addresses.as_slice())
-        .await
-        .map_err(|_| Failure::Connection)?;
-    tracing::info!("Launcher API TCP connected");
-    let (mut socket, _) = client_async_tls_with_config(request, stream, Some(config), None)
-        .await
-        .map_err(|_| Failure::Connection)?;
-    tracing::info!("Launcher API connected");
-    let mut payload = serde_json::json!({ "id": REQUEST_ID, "method": method });
-    if let Some(params) = params {
-        payload["params"] = params;
-    }
-    socket
-        .send(Message::Text(payload.to_string().into()))
-        .await
-        .map_err(|_| Failure::Connection)?;
-    while let Some(message) = socket.next().await {
-        match message.map_err(|_| Failure::Connection)? {
-            Message::Text(text) => {
-                let response: Response =
-                    serde_json::from_str(&text).map_err(|_| Failure::Response)?;
-                if response.id.as_ref().and_then(|id| id.as_str()) != Some(REQUEST_ID) {
-                    continue;
-                }
-                if response.error.is_some() {
-                    return Err(Failure::Rejected);
-                }
-                return serde_json::from_value(response.result.ok_or(Failure::Response)?)
-                    .map_err(|_| Failure::Response);
-            }
-            Message::Ping(_) => socket.flush().await.map_err(|_| Failure::Connection)?,
-            Message::Close(_) => return Err(Failure::Connection),
-            _ => {}
-        }
-    }
-    Err(Failure::Connection)
-}
+use slint::{ComponentHandle, ModelRc, VecModel};
+use std::{thread, time::Duration};
+use tokio::sync::mpsc;
 
 enum Command {
     Load,
     Profile(usize),
+    Login(Credentials, bool),
+    Restore(usize),
+    Forget(usize),
+    Logout,
     Cancel,
     Shutdown,
 }
@@ -114,25 +24,82 @@ enum Command {
 enum Loaded {
     Servers(Vec<Server>),
     Profile(Server, Box<Profile>),
+    Login(Session, bool),
+    LoginStatus(bool),
+    Saved,
+    Logout,
 }
 
-async fn load(command: &Command, servers: &[Server]) -> Result<Loaded, Failure> {
+async fn load(
+    command: &Command,
+    servers: &[Server],
+    client: &mut Client,
+    saved: &mut Result<SavedLogins, ()>,
+) -> Result<Loaded, Failure> {
     match command {
-        Command::Load => fetch("servers", None).await.map(Loaded::Servers),
+        Command::Load => client.request("servers", None).await.map(Loaded::Servers),
         Command::Profile(index) => {
             let server = servers.get(*index).ok_or(Failure::Response)?.clone();
-            let profile: Profile = fetch(
-                "profile",
-                Some(serde_json::json!({"uuid": server.profile_uuid()})),
-            )
-            .await?;
+            let profile: Profile = client
+                .request(
+                    "profile",
+                    Some(serde_json::json!({"uuid": server.profile_uuid()})),
+                )
+                .await?;
             if profile.uuid != server.profile_uuid() {
                 return Err(Failure::Response);
             }
             Ok(Loaded::Profile(server, Box::new(profile)))
         }
+        Command::Login(credentials, remember) => login(client, saved, credentials, *remember).await,
+        Command::Restore(index) => {
+            let credentials = saved
+                .as_ref()
+                .ok()
+                .and_then(|s| s.logins.get(*index))
+                .cloned()
+                .ok_or(Failure::Credentials)?;
+            login(client, saved, &credentials, false).await
+        }
+        Command::Forget(index) => {
+            saved
+                .as_mut()
+                .map_err(|_| Failure::Storage)?
+                .forget(*index)
+                .map_err(|_| Failure::Storage)?;
+            Ok(Loaded::Saved)
+        }
+        Command::Logout => {
+            client.disconnect();
+            Ok(Loaded::Logout)
+        }
         _ => Err(Failure::Cancelled),
     }
+}
+
+async fn login(
+    client: &mut Client,
+    saved: &mut Result<SavedLogins, ()>,
+    credentials: &Credentials,
+    remember: bool,
+) -> Result<Loaded, Failure> {
+    client.disconnect();
+    let session: Session = client
+        .request(
+            "auth",
+            Some(serde_json::json!({"login":credentials.login,"password":credentials.password})),
+        )
+        .await?;
+    if !session.valid() {
+        return Err(Failure::Response);
+    }
+    let stored = !remember
+        || saved
+            .as_mut()
+            .map_err(|_| ())
+            .and_then(|s| s.remember(credentials))
+            .is_ok();
+    Ok(Loaded::Login(session, stored))
 }
 
 pub struct Worker {
@@ -161,17 +128,22 @@ pub fn attach(window: &AppWindow) -> Worker {
             return;
         };
         runtime.block_on(async {
+            let mut client = Client::default();
+            let mut saved = SavedLogins::load(ENDPOINT);
+            publish_account(weak.clone(), &saved, "", if saved.is_ok() { 0 } else { 17 });
+            let mut session: Option<Session> = None;
             let mut servers = Vec::new();
             let mut _selection: Option<(Server, Box<Profile>)> = None;
             while let Some(command) = receiver.recv().await {
                 match command {
                     Command::Shutdown => break,
                     Command::Cancel => continue,
-                    Command::Load | Command::Profile(_) => {}
+                    _ => {}
                 }
                 _selection = None;
+                if matches!(command, Command::Login(..) | Command::Restore(_) | Command::Logout) { session = None; }
                 let result = tokio::select! {
-                    result = tokio::time::timeout(REQUEST_TIMEOUT, load(&command, &servers)) => {
+                    result = tokio::time::timeout(Duration::from_secs(30), load(&command, &servers, &mut client, &mut saved)) => {
                         result.unwrap_or(Err(Failure::Timeout))
                     }
                     command = receiver.recv() => {
@@ -186,10 +158,59 @@ pub fn attach(window: &AppWindow) -> Worker {
                     }
                     _ => {}
                 }
+                let result = match result {
+                    Ok(Loaded::Login(active, stored)) => { session = Some(active); Ok(Loaded::LoginStatus(stored)) },
+                    Err(failure) => { client.disconnect(); session = None; Err(failure) },
+                    other => other,
+                };
+                if matches!(result, Ok(Loaded::Logout)) { servers.clear(); }
+                publish_account(weak.clone(), &saved, session.as_ref().map(|s|s.username.as_str()).unwrap_or(""), -1);
                 publish(weak.clone(), result);
             }
         });
         runtime.shutdown_timeout(Duration::from_secs(1));
+    });
+    let tx = sender.clone();
+    let weak = window.as_weak();
+    window.on_sign_in(move || {
+        if let Some(w) = ready(&weak, 11) {
+            let credentials =
+                Credentials::new(w.get_login().as_str(), w.get_password().to_string());
+            w.set_password("".into());
+            clear_selection(&w);
+            if let Some(c) = credentials {
+                send(&tx, Command::Login(c, w.get_remember_login()), &w);
+            } else {
+                w.set_servers_busy(false);
+                w.set_servers_status(15);
+            }
+        }
+    });
+    let tx = sender.clone();
+    let weak = window.as_weak();
+    window.on_restore_session(move |index| {
+        if index >= 0 {
+            if let Some(w) = ready(&weak, 11) {
+                clear_selection(&w);
+                send(&tx, Command::Restore(index as usize), &w);
+            }
+        }
+    });
+    let tx = sender.clone();
+    let weak = window.as_weak();
+    window.on_forget_session(move |index| {
+        if index >= 0 {
+            if let Some(w) = ready(&weak, 0) {
+                send(&tx, Command::Forget(index as usize), &w);
+            }
+        }
+    });
+    let tx = sender.clone();
+    let weak = window.as_weak();
+    window.on_sign_out(move || {
+        if let Some(w) = ready(&weak, 0) {
+            send(&tx, Command::Logout, &w);
+        }
     });
     let load_sender = sender.clone();
     let load_window = window.as_weak();
@@ -245,6 +266,47 @@ fn clear_selection(window: &AppWindow) {
     window.set_profile_java(0);
 }
 
+fn ready(weak: &slint::Weak<AppWindow>, status: i32) -> Option<AppWindow> {
+    let w = weak.upgrade()?;
+    if w.get_servers_busy() {
+        return None;
+    }
+    w.set_servers_busy(true);
+    w.set_servers_status(status);
+    Some(w)
+}
+
+fn send(tx: &mpsc::UnboundedSender<Command>, command: Command, w: &AppWindow) {
+    if tx.send(command).is_err() {
+        w.set_servers_busy(false);
+        w.set_servers_status(4);
+    }
+}
+
+fn publish_account(
+    window: slint::Weak<AppWindow>,
+    saved: &Result<SavedLogins, ()>,
+    username: &str,
+    status: i32,
+) {
+    let names: Vec<slint::SharedString> = saved
+        .as_ref()
+        .map(|s| s.logins.iter().map(|c| c.login.as_str().into()).collect())
+        .unwrap_or_default();
+    let username = username.to_owned();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(w) = window.upgrade() {
+            w.set_authenticated(!username.is_empty());
+            w.set_username(username.into());
+            w.set_saved_logins(ModelRc::new(VecModel::from(names)));
+            w.set_saved_index(0);
+            if status >= 0 {
+                w.set_servers_status(status);
+            }
+        }
+    });
+}
+
 fn publish(window: slint::Weak<AppWindow>, result: Result<Loaded, Failure>) {
     if let Err(failure) = &result {
         tracing::info!(?failure, "Launcher request finished");
@@ -276,7 +338,24 @@ fn publish(window: slint::Weak<AppWindow>, result: Result<Loaded, Failure>) {
                 window.set_profile_java(profile.java_version as i32);
                 window.set_servers_status(10);
             }
-            Err(failure) => window.set_servers_status(failure.status()),
+            Ok(Loaded::LoginStatus(stored)) => {
+                clear_selection(&window);
+                window.set_servers_status(if stored { 12 } else { 18 });
+            }
+            Ok(Loaded::Saved) => {
+                clear_selection(&window);
+                window.set_servers_status(16);
+            }
+            Ok(Loaded::Logout) => {
+                clear_selection(&window);
+                window.set_servers(ModelRc::new(VecModel::default()));
+                window.set_servers_status(13);
+            }
+            Ok(Loaded::Login(..)) => unreachable!(),
+            Err(failure) => {
+                clear_selection(&window);
+                window.set_servers_status(failure.status());
+            }
         }
     });
 }

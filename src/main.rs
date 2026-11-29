@@ -12,7 +12,9 @@ use slint::ComponentHandle;
 use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 use tracing_appender::non_blocking::WorkerGuard;
 
+mod auth;
 pub mod profile;
+mod rpc;
 mod servers;
 mod storage;
 

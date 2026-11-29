@@ -89,3 +89,57 @@ msgstr "Выбран сервер: {}"
 
 msgid "Minecraft: {} · Java: {}"
 msgstr "Minecraft: {} · Java: {}"
+
+msgid "Account"
+msgstr "Аккаунт"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Login"
+msgstr "Логин"
+
+msgid "Password"
+msgstr "Пароль"
+
+msgid "Remember login and password in system vault"
+msgstr "Сохранить логин и пароль в системном хранилище"
+
+msgid "Sign in"
+msgstr "Войти"
+
+msgid "Use saved login"
+msgstr "Войти сохранённым аккаунтом"
+
+msgid "Forget"
+msgstr "Забыть"
+
+msgid "Signed in: {}"
+msgstr "Выполнен вход: {}"
+
+msgid "Sign out"
+msgstr "Выйти"
+
+msgid "Signing in…"
+msgstr "Выполняется вход…"
+
+msgid "Signed in"
+msgstr "Вход выполнен"
+
+msgid "Signed out"
+msgstr "Выход выполнен"
+
+msgid "Launcher verification failed"
+msgstr "Проверка лаунчера не пройдена"
+
+msgid "Check login and password"
+msgstr "Проверьте логин и пароль"
+
+msgid "Saved login removed"
+msgstr "Сохранённый вход удалён"
+
+msgid "System credential vault unavailable"
+msgstr "Системное хранилище недоступно"
+
+msgid "Signed in; could not save login in system vault"
+msgstr "Вход выполнен; сохранить данные не удалось"

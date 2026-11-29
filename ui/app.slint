@@ -1,11 +1,65 @@
+import { Button } from "std-widgets.slint";
+
 export component AppWindow inherits Window {
     title: "Qwertium";
-    width: 960px;
-    height: 600px;
+    width: 760px;
+    height: 460px;
+    background: #11151c;
 
-    Text {
-        text: "Qwertium";
-        horizontal-alignment: center;
-        vertical-alignment: center;
+    in-out property <string> game_directory: "";
+    in-out property <string> status: "";
+    callback choose_game_directory();
+
+    VerticalLayout {
+        padding: 36px;
+        spacing: 20px;
+
+        Text {
+            text: "Qwertium";
+            color: #f1f4fa;
+            font-size: 30px;
+            font-weight: 700;
+        }
+
+        Text {
+            text: "Game storage";
+            color: #c5ccda;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        Text {
+            text: "Choose where launcher files and game data will be stored.";
+            color: #8d97a8;
+            wrap: word-wrap;
+        }
+
+        Rectangle {
+            background: #1b222d;
+            border-radius: 8px;
+            min-height: 52px;
+            Text {
+                x: 14px;
+                y: 0px;
+                width: parent.width - 28px;
+                height: parent.height;
+                text: root.game_directory;
+                color: #dce3ef;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        Button {
+            text: "Choose folder";
+            clicked => { root.choose_game_directory(); }
+        }
+
+        Text {
+            text: root.status;
+            color: #9fc8a7;
+        }
+
+        VerticalLayout { }
     }
 }

@@ -111,6 +111,22 @@ pub enum Server {
     },
 }
 
+impl Server {
+    pub fn profile_uuid(&self) -> &str {
+        match self {
+            Self::Hostname { profile_uuid, .. } | Self::Address { profile_uuid, .. } => {
+                profile_uuid
+            }
+        }
+    }
+
+    pub fn title(&self) -> &str {
+        match self {
+            Self::Hostname { title, .. } | Self::Address { title, .. } => title,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum ProfileServerConfig {

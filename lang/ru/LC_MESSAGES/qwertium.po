@@ -77,3 +77,15 @@ msgstr "Запрос списка отклонён. Возможно, требу
 
 msgid "Request cancelled"
 msgstr "Запрос отменён"
+
+msgid "Request rejected. Sign-in may be required."
+msgstr "Запрос отклонён. Возможно, требуется вход."
+
+msgid "Loading profile…"
+msgstr "Загрузка профиля…"
+
+msgid "Server selected: {}"
+msgstr "Выбран сервер: {}"
+
+msgid "Minecraft: {} · Java: {}"
+msgstr "Minecraft: {} · Java: {}"

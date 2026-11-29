@@ -77,3 +77,15 @@ msgstr "Server list request rejected. Sign-in may be required."
 
 msgid "Request cancelled"
 msgstr "Request cancelled"
+
+msgid "Request rejected. Sign-in may be required."
+msgstr "Request rejected. Sign-in may be required."
+
+msgid "Loading profile…"
+msgstr "Loading profile…"
+
+msgid "Server selected: {}"
+msgstr "Server selected: {}"
+
+msgid "Minecraft: {} · Java: {}"
+msgstr "Minecraft: {} · Java: {}"

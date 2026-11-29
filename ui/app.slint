@@ -22,6 +22,10 @@ export component AppWindow inherits Window {
     in property <int> servers_status: 0;
     callback load_servers();
     callback cancel_servers();
+    callback select_server(int);
+    in property <string> selected_server;
+    in property <string> profile_version;
+    in property <int> profile_java;
 
     VerticalLayout {
         padding: 36px;
@@ -142,19 +146,25 @@ export component AppWindow inherits Window {
                 : root.servers_status == 4 ? @tr("Could not connect. Try again.")
                 : root.servers_status == 5 ? @tr("Request timed out. Try again.")
                 : root.servers_status == 6 ? @tr("Invalid server response")
-                : root.servers_status == 7 ? @tr("Server list request rejected. Sign-in may be required.")
-                : root.servers_status == 8 ? @tr("Request cancelled") : "";
+                : root.servers_status == 7 ? @tr("Request rejected. Sign-in may be required.")
+                : root.servers_status == 8 ? @tr("Request cancelled")
+                : root.servers_status == 9 ? @tr("Loading profile…")
+                : root.servers_status == 10 ? @tr("Server selected: {}", root.selected_server) : "";
             color: #c5ccda;
             wrap: word-wrap;
         }
         ListView {
             min-height: 80px;
-            for server in root.servers: Text {
+            for server[index] in root.servers: Button {
                 text: server;
-                color: #dce3ef;
+                enabled: !root.servers_busy;
                 min-height: 28px;
-                overflow: elide;
+                clicked => { root.select_server(index); }
             }
+        }
+        if root.selected_server != "": Text {
+            text: @tr("Minecraft: {} · Java: {}", root.profile_version, root.profile_java);
+            color: #dce3ef;
         }
     }
 }

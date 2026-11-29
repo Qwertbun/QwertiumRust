@@ -3,7 +3,7 @@
 use std::{thread, time::Duration};
 
 use futures_util::{SinkExt, StreamExt};
-use serde::Deserialize;
+use serde::{Deserialize, de::DeserializeOwned};
 use slint::{ComponentHandle, ModelRc, VecModel};
 use tokio::{net::TcpStream, sync::mpsc};
 use tokio_tungstenite::{
@@ -11,7 +11,10 @@ use tokio_tungstenite::{
     tungstenite::{Message, client::IntoClientRequest, protocol::WebSocketConfig},
 };
 
-use crate::{AppWindow, profile::Server};
+use crate::{
+    AppWindow,
+    profile::{Profile, Server},
+};
 
 const ENDPOINT: &str = "wss://owa.mine-souls.ru:1370/ws";
 const REQUEST_ID: &str = "servers-1";
@@ -45,8 +48,11 @@ struct Response {
     error: Option<serde_json::Value>,
 }
 
-async fn fetch() -> Result<Vec<Server>, Failure> {
-    tracing::info!("Connecting to server list API");
+async fn fetch<T: DeserializeOwned>(
+    method: &str,
+    params: Option<serde_json::Value>,
+) -> Result<T, Failure> {
+    tracing::info!("Connecting to launcher API");
     let config = WebSocketConfig::default()
         .max_message_size(Some(1024 * 1024))
         .max_frame_size(Some(1024 * 1024));
@@ -59,23 +65,21 @@ async fn fetch() -> Result<Vec<Server>, Failure> {
         .await
         .map_err(|_| Failure::Connection)?
         .collect();
-    tracing::info!("Server list API name resolved");
+    tracing::info!("Launcher API name resolved");
     let stream = TcpStream::connect(addresses.as_slice())
         .await
         .map_err(|_| Failure::Connection)?;
-    tracing::info!("Server list API TCP connected");
+    tracing::info!("Launcher API TCP connected");
     let (mut socket, _) = client_async_tls_with_config(request, stream, Some(config), None)
         .await
         .map_err(|_| Failure::Connection)?;
-    tracing::info!("Server list API connected");
+    tracing::info!("Launcher API connected");
+    let mut payload = serde_json::json!({ "id": REQUEST_ID, "method": method });
+    if let Some(params) = params {
+        payload["params"] = params;
+    }
     socket
-        .send(Message::Text(
-            serde_json::json!({
-                "id": REQUEST_ID, "method": "servers"
-            })
-            .to_string()
-            .into(),
-        ))
+        .send(Message::Text(payload.to_string().into()))
         .await
         .map_err(|_| Failure::Connection)?;
     while let Some(message) = socket.next().await {
@@ -102,8 +106,33 @@ async fn fetch() -> Result<Vec<Server>, Failure> {
 
 enum Command {
     Load,
+    Profile(usize),
     Cancel,
     Shutdown,
+}
+
+enum Loaded {
+    Servers(Vec<Server>),
+    Profile(Server, Box<Profile>),
+}
+
+async fn load(command: &Command, servers: &[Server]) -> Result<Loaded, Failure> {
+    match command {
+        Command::Load => fetch("servers", None).await.map(Loaded::Servers),
+        Command::Profile(index) => {
+            let server = servers.get(*index).ok_or(Failure::Response)?.clone();
+            let profile: Profile = fetch(
+                "profile",
+                Some(serde_json::json!({"uuid": server.profile_uuid()})),
+            )
+            .await?;
+            if profile.uuid != server.profile_uuid() {
+                return Err(Failure::Response);
+            }
+            Ok(Loaded::Profile(server, Box::new(profile)))
+        }
+        _ => Err(Failure::Cancelled),
+    }
 }
 
 pub struct Worker {
@@ -132,14 +161,17 @@ pub fn attach(window: &AppWindow) -> Worker {
             return;
         };
         runtime.block_on(async {
+            let mut servers = Vec::new();
+            let mut _selection: Option<(Server, Box<Profile>)> = None;
             while let Some(command) = receiver.recv().await {
                 match command {
                     Command::Shutdown => break,
                     Command::Cancel => continue,
-                    Command::Load => {}
+                    Command::Load | Command::Profile(_) => {}
                 }
+                _selection = None;
                 let result = tokio::select! {
-                    result = tokio::time::timeout(REQUEST_TIMEOUT, fetch()) => {
+                    result = tokio::time::timeout(REQUEST_TIMEOUT, load(&command, &servers)) => {
                         result.unwrap_or(Err(Failure::Timeout))
                     }
                     command = receiver.recv() => {
@@ -147,6 +179,13 @@ pub fn attach(window: &AppWindow) -> Worker {
                         Err(Failure::Cancelled)
                     }
                 };
+                match &result {
+                    Ok(Loaded::Servers(loaded)) => servers = loaded.clone(),
+                    Ok(Loaded::Profile(server, profile)) => {
+                        _selection = Some((server.clone(), profile.clone()))
+                    }
+                    _ => {}
+                }
                 publish(weak.clone(), result);
             }
         });
@@ -164,7 +203,28 @@ pub fn attach(window: &AppWindow) -> Worker {
         window.set_servers_busy(true);
         window.set_servers(ModelRc::new(VecModel::default()));
         window.set_servers_status(1);
+        clear_selection(&window);
         if load_sender.send(Command::Load).is_err() {
+            window.set_servers_busy(false);
+            window.set_servers_status(4);
+        }
+    });
+    let profile_sender = sender.clone();
+    let profile_window = window.as_weak();
+    window.on_select_server(move |index| {
+        let Some(window) = profile_window.upgrade() else {
+            return;
+        };
+        if window.get_servers_busy() || index < 0 {
+            return;
+        }
+        clear_selection(&window);
+        window.set_servers_busy(true);
+        window.set_servers_status(9);
+        if profile_sender
+            .send(Command::Profile(index as usize))
+            .is_err()
+        {
             window.set_servers_busy(false);
             window.set_servers_status(4);
         }
@@ -179,9 +239,15 @@ pub fn attach(window: &AppWindow) -> Worker {
     }
 }
 
-fn publish(window: slint::Weak<AppWindow>, result: Result<Vec<Server>, Failure>) {
+fn clear_selection(window: &AppWindow) {
+    window.set_selected_server("".into());
+    window.set_profile_version("".into());
+    window.set_profile_java(0);
+}
+
+fn publish(window: slint::Weak<AppWindow>, result: Result<Loaded, Failure>) {
     if let Err(failure) = &result {
-        tracing::info!(?failure, "Server list request finished");
+        tracing::info!(?failure, "Launcher request finished");
     }
     let _ = slint::invoke_from_event_loop(move || {
         let Some(window) = window.upgrade() else {
@@ -189,7 +255,7 @@ fn publish(window: slint::Weak<AppWindow>, result: Result<Vec<Server>, Failure>)
         };
         window.set_servers_busy(false);
         match result {
-            Ok(servers) => {
+            Ok(Loaded::Servers(servers)) => {
                 let rows: Vec<slint::SharedString> = servers
                     .into_iter()
                     .map(|server| match server {
@@ -203,6 +269,12 @@ fn publish(window: slint::Weak<AppWindow>, result: Result<Vec<Server>, Failure>)
                     .collect();
                 window.set_servers_status(if rows.is_empty() { 3 } else { 2 });
                 window.set_servers(ModelRc::new(VecModel::from(rows)));
+            }
+            Ok(Loaded::Profile(server, profile)) => {
+                window.set_selected_server(server.title().into());
+                window.set_profile_version(profile.version.into());
+                window.set_profile_java(profile.java_version as i32);
+                window.set_servers_status(10);
             }
             Err(failure) => window.set_servers_status(failure.status()),
         }

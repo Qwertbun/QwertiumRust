@@ -77,3 +77,15 @@ msgstr "Тізім сұрауы қабылданбады. Кіру қажет б
 
 msgid "Request cancelled"
 msgstr "Сұрау тоқтатылды"
+
+msgid "Request rejected. Sign-in may be required."
+msgstr "Сұрау қабылданбады. Кіру қажет болуы мүмкін."
+
+msgid "Loading profile…"
+msgstr "Профиль жүктелуде…"
+
+msgid "Server selected: {}"
+msgstr "Таңдалған сервер: {}"
+
+msgid "Minecraft: {} · Java: {}"
+msgstr "Minecraft: {} · Java: {}"

@@ -44,3 +44,36 @@ msgstr "Баптаулар қолжетімсіз"
 
 msgid "Language is unavailable"
 msgstr "Тіл қолжетімсіз"
+
+msgid "Servers"
+msgstr "Серверлер"
+
+msgid "Refresh servers"
+msgstr "Серверлерді жаңарту"
+
+msgid "Cancel"
+msgstr "Болдырмау"
+
+msgid "Loading servers…"
+msgstr "Серверлер жүктелуде…"
+
+msgid "Servers loaded"
+msgstr "Серверлер жүктелді"
+
+msgid "No servers available"
+msgstr "Қолжетімді серверлер жоқ"
+
+msgid "Could not connect. Try again."
+msgstr "Қосылу мүмкін болмады. Қайталап көріңіз."
+
+msgid "Request timed out. Try again."
+msgstr "Күту уақыты аяқталды. Қайталап көріңіз."
+
+msgid "Invalid server response"
+msgstr "Сервер жауабы жарамсыз"
+
+msgid "Server list request rejected. Sign-in may be required."
+msgstr "Тізім сұрауы қабылданбады. Кіру қажет болуы мүмкін."
+
+msgid "Request cancelled"
+msgstr "Сұрау тоқтатылды"

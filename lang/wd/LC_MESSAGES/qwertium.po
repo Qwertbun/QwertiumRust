@@ -44,3 +44,36 @@ msgstr "⚠"
 
 msgid "Language is unavailable"
 msgstr "⚠"
+
+msgid "Servers"
+msgstr "Servers"
+
+msgid "Refresh servers"
+msgstr "Refresh servers"
+
+msgid "Cancel"
+msgstr "Cancel"
+
+msgid "Loading servers…"
+msgstr "Loading servers…"
+
+msgid "Servers loaded"
+msgstr "Servers loaded"
+
+msgid "No servers available"
+msgstr "No servers available"
+
+msgid "Could not connect. Try again."
+msgstr "Could not connect. Try again."
+
+msgid "Request timed out. Try again."
+msgstr "Request timed out. Try again."
+
+msgid "Invalid server response"
+msgstr "Invalid server response"
+
+msgid "Server list request rejected. Sign-in may be required."
+msgstr "Server list request rejected. Sign-in may be required."
+
+msgid "Request cancelled"
+msgstr "Request cancelled"

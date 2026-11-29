@@ -44,3 +44,36 @@ msgstr "Налаштування недоступні"
 
 msgid "Language is unavailable"
 msgstr "Мова недоступна"
+
+msgid "Servers"
+msgstr "Сервери"
+
+msgid "Refresh servers"
+msgstr "Оновити сервери"
+
+msgid "Cancel"
+msgstr "Скасувати"
+
+msgid "Loading servers…"
+msgstr "Завантаження серверів…"
+
+msgid "Servers loaded"
+msgstr "Сервери завантажено"
+
+msgid "No servers available"
+msgstr "Немає доступних серверів"
+
+msgid "Could not connect. Try again."
+msgstr "Не вдалося підключитися. Спробуйте ще раз."
+
+msgid "Request timed out. Try again."
+msgstr "Час очікування вичерпано. Спробуйте ще раз."
+
+msgid "Invalid server response"
+msgstr "Некоректна відповідь сервера"
+
+msgid "Server list request rejected. Sign-in may be required."
+msgstr "Запит списку відхилено. Можливо, потрібен вхід."
+
+msgid "Request cancelled"
+msgstr "Запит скасовано"

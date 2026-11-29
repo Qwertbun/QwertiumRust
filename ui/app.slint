@@ -1,9 +1,9 @@
-import { Button, CheckBox, ComboBox, Slider } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, Slider, ListView } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Qwertium";
     width: 760px;
-    height: 460px;
+    height: 700px;
     background: #11151c;
 
     in-out property <string> game_directory: "";
@@ -17,6 +17,11 @@ export component AppWindow inherits Window {
     callback memory_changed(int);
     callback auto_connect_changed(bool);
     callback language_changed(string);
+    in property <[string]> servers;
+    in property <bool> servers_busy: false;
+    in property <int> servers_status: 0;
+    callback load_servers();
+    callback cancel_servers();
 
     VerticalLayout {
         padding: 36px;
@@ -117,6 +122,39 @@ export component AppWindow inherits Window {
             color: #9fc8a7;
         }
 
-        VerticalLayout { }
+        HorizontalLayout {
+            Text { text: @tr("Servers"); color: #c5ccda; font-size: 18px; }
+            Button {
+                text: @tr("Refresh servers");
+                enabled: !root.servers_busy;
+                clicked => { root.load_servers(); }
+            }
+            Button {
+                text: @tr("Cancel");
+                enabled: root.servers_busy;
+                clicked => { root.cancel_servers(); }
+            }
+        }
+        Text {
+            text: root.servers_status == 1 ? @tr("Loading servers…")
+                : root.servers_status == 2 ? @tr("Servers loaded")
+                : root.servers_status == 3 ? @tr("No servers available")
+                : root.servers_status == 4 ? @tr("Could not connect. Try again.")
+                : root.servers_status == 5 ? @tr("Request timed out. Try again.")
+                : root.servers_status == 6 ? @tr("Invalid server response")
+                : root.servers_status == 7 ? @tr("Server list request rejected. Sign-in may be required.")
+                : root.servers_status == 8 ? @tr("Request cancelled") : "";
+            color: #c5ccda;
+            wrap: word-wrap;
+        }
+        ListView {
+            min-height: 80px;
+            for server in root.servers: Text {
+                text: server;
+                color: #dce3ef;
+                min-height: 28px;
+                overflow: elide;
+            }
+        }
     }
 }

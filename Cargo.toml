@@ -5,6 +5,9 @@ edition = "2024"
 build = "build.rs"
 
 [dependencies]
+futures-util = { version = "=0.3.34", default-features = false, features = ["std", "sink"] }
+tokio = { version = "=1.54.1", features = ["rt", "net", "time", "sync", "macros"] }
+tokio-tungstenite = { version = "=0.30.0", features = ["native-tls"] }
 atomicwrites = "=0.4.4"
 directories = "=6.0.0"
 rfd = "=0.15.4"

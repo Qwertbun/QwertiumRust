@@ -44,3 +44,36 @@ msgstr "Налады недаступныя"
 
 msgid "Language is unavailable"
 msgstr "Мова недаступная"
+
+msgid "Servers"
+msgstr "Серверы"
+
+msgid "Refresh servers"
+msgstr "Абнавіць серверы"
+
+msgid "Cancel"
+msgstr "Адмяніць"
+
+msgid "Loading servers…"
+msgstr "Загрузка сервераў…"
+
+msgid "Servers loaded"
+msgstr "Серверы загружаны"
+
+msgid "No servers available"
+msgstr "Няма даступных сервераў"
+
+msgid "Could not connect. Try again."
+msgstr "Не ўдалося падключыцца. Паўтарыце спробу."
+
+msgid "Request timed out. Try again."
+msgstr "Час чакання скончыўся. Паўтарыце спробу."
+
+msgid "Invalid server response"
+msgstr "Некарэктны адказ сервера"
+
+msgid "Server list request rejected. Sign-in may be required."
+msgstr "Запыт спіса адхілены. Магчыма, патрэбны ўваход."
+
+msgid "Request cancelled"
+msgstr "Запыт адменены"

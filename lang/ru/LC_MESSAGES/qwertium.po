@@ -44,3 +44,36 @@ msgstr "Настройки недоступны"
 
 msgid "Language is unavailable"
 msgstr "Язык недоступен"
+
+msgid "Servers"
+msgstr "Серверы"
+
+msgid "Refresh servers"
+msgstr "Обновить серверы"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Loading servers…"
+msgstr "Загрузка серверов…"
+
+msgid "Servers loaded"
+msgstr "Серверы загружены"
+
+msgid "No servers available"
+msgstr "Нет доступных серверов"
+
+msgid "Could not connect. Try again."
+msgstr "Не удалось подключиться. Повторите попытку."
+
+msgid "Request timed out. Try again."
+msgstr "Время ожидания истекло. Повторите попытку."
+
+msgid "Invalid server response"
+msgstr "Некорректный ответ сервера"
+
+msgid "Server list request rejected. Sign-in may be required."
+msgstr "Запрос списка отклонён. Возможно, требуется вход."
+
+msgid "Request cancelled"
+msgstr "Запрос отменён"

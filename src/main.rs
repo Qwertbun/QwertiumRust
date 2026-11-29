@@ -13,6 +13,7 @@ use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 use tracing_appender::non_blocking::WorkerGuard;
 
 pub mod profile;
+mod servers;
 mod storage;
 
 slint::include_modules!();
@@ -186,6 +187,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let _log_guard = init_logging();
     tracing::info!("Application starting");
     let window = AppWindow::new()?;
+    let _servers = servers::attach(&window);
     let settings = Arc::new(Mutex::new(Settings::load()));
     let initial_language = settings
         .lock()

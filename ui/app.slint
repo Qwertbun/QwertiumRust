@@ -1,4 +1,4 @@
-import { Button } from "std-widgets.slint";
+import { Button, Slider } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Qwertium";
@@ -8,7 +8,10 @@ export component AppWindow inherits Window {
 
     in-out property <string> game_directory: "";
     in-out property <string> status: "";
+    in-out property <int> memory: 4096;
+    in-out property <int> memory_limit: 4096;
     callback choose_game_directory();
+    callback memory_changed(int);
 
     VerticalLayout {
         padding: 36px;
@@ -26,6 +29,25 @@ export component AppWindow inherits Window {
             color: #c5ccda;
             font-size: 18px;
             font-weight: 600;
+        }
+
+        Text {
+            text: "Game memory: " + root.memory + " MB";
+            color: #c5ccda;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        Slider {
+            minimum: 1024;
+            maximum: root.memory_limit;
+            value: root.memory;
+            enabled: root.memory_limit > 1024;
+            changed(value) => {
+                let snapped = 1024 + round((value - 1024) / 256) * 256;
+                root.memory = min(snapped, root.memory_limit);
+                root.memory_changed(root.memory);
+            }
         }
 
         Text {

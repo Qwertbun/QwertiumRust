@@ -1,7 +1,7 @@
 use std::{
     fs,
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     thread,
 };
 
@@ -9,14 +9,53 @@ use atomicwrites::{AllowOverwrite, AtomicFile};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
+use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 
 mod storage;
 
 slint::include_modules!();
 
-#[derive(Debug, Default, Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Settings {
     game_directory: Option<PathBuf>,
+    #[serde(default = "default_memory")]
+    memory: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            game_directory: None,
+            memory: default_memory(),
+        }
+    }
+}
+
+fn default_memory() -> u32 {
+    if total_memory_mb().is_some_and(|total| total >= 4096) {
+        4096
+    } else {
+        1024
+    }
+}
+
+fn total_memory_mb() -> Option<u64> {
+    static TOTAL_MEMORY_MB: OnceLock<Option<u64>> = OnceLock::new();
+    *TOTAL_MEMORY_MB.get_or_init(|| {
+        let refresh = RefreshKind::nothing().with_memory(MemoryRefreshKind::nothing().with_ram());
+        System::new_with_specifics(refresh)
+            .ok()
+            .map(|system| system.total_memory() / (1024 * 1024))
+    })
+}
+
+fn memory_limit() -> u32 {
+    let default = default_memory();
+    let Some(total_mb) = total_memory_mb() else {
+        return default;
+    };
+    let rounded_half_gb = ((total_mb / 2 + 1023) / 1024) * 1024;
+    rounded_half_gb.max(u64::from(default)) as u32
 }
 
 impl Settings {
@@ -55,6 +94,14 @@ fn default_game_directory() -> Option<PathBuf> {
 fn main() -> Result<(), slint::PlatformError> {
     let window = AppWindow::new()?;
     let settings = Arc::new(Mutex::new(Settings::load()));
+    let max_memory = memory_limit();
+    let initial_memory = settings
+        .lock()
+        .ok()
+        .map(|settings| settings.memory.clamp(1024, max_memory))
+        .unwrap_or_else(default_memory);
+    window.set_memory_limit(max_memory as i32);
+    window.set_memory(initial_memory as i32);
     let selected = settings
         .lock()
         .ok()
@@ -82,6 +129,35 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let settings_for_picker = Arc::clone(&settings);
+    let settings_for_memory = Arc::clone(&settings);
+    let weak_for_memory = window.as_weak();
+    let (memory_tx, memory_rx) = std::sync::mpsc::channel();
+    let settings_for_memory_worker = Arc::clone(&settings_for_memory);
+    thread::spawn(move || {
+        for memory in memory_rx {
+            let status = match settings_for_memory_worker.lock() {
+                Ok(mut current) => {
+                    current.memory = memory;
+                    current
+                        .save()
+                        .map(|()| "Memory setting saved".to_owned())
+                        .unwrap_or_else(|error| format!("Could not save memory setting: {error}"))
+                }
+                Err(_) => "Settings are unavailable".to_owned(),
+            };
+            let weak = weak_for_memory.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(window) = weak.upgrade() {
+                    window.set_status(status.into());
+                }
+            });
+        }
+    });
+    window.on_memory_changed(move |value| {
+        let memory = (value as u32).clamp(1024, max_memory);
+        let _ = memory_tx.send(memory);
+    });
+
     window.on_choose_game_directory(move || {
         let weak_window = weak_window.clone();
         let settings = Arc::clone(&settings_for_picker);

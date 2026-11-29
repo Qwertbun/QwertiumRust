@@ -1,5 +1,8 @@
 # Local planning and workspace state
 /planning/
+/AGENTS.md
+/CODEX.md
+/codex.md
 /.codebase-memory/
 /.serena/
 /.vscode/

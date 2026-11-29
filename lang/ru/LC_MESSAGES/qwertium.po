@@ -143,3 +143,18 @@ msgstr "Системное хранилище недоступно"
 
 msgid "Signed in; could not save login in system vault"
 msgstr "Вход выполнен; сохранить данные не удалось"
+
+msgid "Legacy settings imported; previous settings backed up"
+msgstr "Настройки импортированы; предыдущие сохранены в резервной копии"
+
+msgid "Could not import settings. Check the JSON file."
+msgstr "Не удалось импортировать настройки. Проверьте JSON-файл."
+
+msgid "Importing settings…"
+msgstr "Импорт настроек…"
+
+msgid "Import legacy settings"
+msgstr "Импортировать настройки старого лаунчера"
+
+msgid "Imports memory, language and auto-connect. Sessions and game files are not imported."
+msgstr "Импортирует память, язык и автоподключение. Сессии и игровые файлы не переносятся."

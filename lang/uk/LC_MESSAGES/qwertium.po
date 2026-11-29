@@ -143,3 +143,18 @@ msgstr "System credential vault unavailable"
 
 msgid "Signed in; could not save login in system vault"
 msgstr "Signed in; could not save login in system vault"
+
+msgid "Legacy settings imported; previous settings backed up"
+msgstr "Legacy settings imported; previous settings backed up"
+
+msgid "Could not import settings. Check the JSON file."
+msgstr "Could not import settings. Check the JSON file."
+
+msgid "Importing settings…"
+msgstr "Importing settings…"
+
+msgid "Import legacy settings"
+msgstr "Import legacy settings"
+
+msgid "Imports memory, language and auto-connect. Sessions and game files are not imported."
+msgstr "Imports memory, language and auto-connect. Sessions and game files are not imported."

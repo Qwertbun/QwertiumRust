@@ -5,7 +5,7 @@ use std::{
     thread,
 };
 
-use atomicwrites::{AllowOverwrite, AtomicFile};
+use atomicwrites::{AllowOverwrite, AtomicFile, DisallowOverwrite};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
@@ -14,6 +14,7 @@ use tracing_appender::non_blocking::WorkerGuard;
 
 mod auth;
 mod device;
+mod legacy;
 pub mod profile;
 mod rpc;
 mod servers;
@@ -21,7 +22,7 @@ mod storage;
 
 slint::include_modules!();
 
-#[derive(Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 struct Settings {
     game_directory: Option<PathBuf>,
     #[serde(default = "default_memory")]
@@ -36,6 +37,7 @@ enum SettingsUpdate {
     Memory(u32),
     AutoConnect(bool),
     Language(String),
+    Import(PathBuf),
 }
 
 const LANGUAGES: [(&str, &str); 7] = [
@@ -125,6 +127,34 @@ fn memory_limit() -> u32 {
 }
 
 impl Settings {
+    fn import(&self, imported: legacy::ImportedSettings, memory_limit: u32) -> Result<Self, ()> {
+        let mut next = self.clone();
+        if let Some(memory) = imported.memory {
+            next.memory = memory.clamp(1024, memory_limit);
+        }
+        if let Some(enabled) = imported.auto_connect {
+            next.auto_connect = enabled;
+        }
+        if let Some(language) = imported.language {
+            next.language = language;
+        }
+        let backup_root = settings_path()
+            .and_then(|p| p.parent().map(|p| p.join("backup")))
+            .ok_or(())?;
+        fs::create_dir_all(&backup_root).map_err(|_| ())?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_err(|_| ())?
+            .as_nanos();
+        let backup = backup_root.join(format!("settings-before-import-{stamp}.json"));
+        let bytes = serde_json::to_vec_pretty(self).map_err(|_| ())?;
+        AtomicFile::new(backup, DisallowOverwrite)
+            .write(|file| std::io::Write::write_all(file, &bytes))
+            .map_err(|_| ())?;
+        next.save().map_err(|_| ())?;
+        Ok(next)
+    }
+
     fn load() -> Self {
         let mut settings: Self = settings_path()
             .and_then(|path| fs::read(path).ok())
@@ -253,12 +283,46 @@ fn main() -> Result<(), slint::PlatformError> {
     let settings_for_memory_worker = Arc::clone(&settings_for_memory);
     thread::spawn(move || {
         for update in settings_rx {
+            if let SettingsUpdate::Import(path) = &update {
+                let result = legacy::read(path).and_then(|imported| {
+                    let mut current = settings_for_memory_worker.lock().map_err(|_| ())?;
+                    let next = current.import(imported, max_memory)?;
+                    *current = next.clone();
+                    Ok(next)
+                });
+                if result.is_err() {
+                    tracing::warn!("Could not import legacy settings");
+                }
+                let weak = weak_for_memory.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(window) = weak.upgrade() {
+                        window.set_import_busy(false);
+                        match result {
+                            Ok(settings) => {
+                                window.set_memory(settings.memory as i32);
+                                window.set_auto_connect(settings.auto_connect);
+                                window
+                                    .set_language_index(language_index(&settings.language) as i32);
+                                if slint::select_bundled_translation(&settings.language).is_ok() {
+                                    window.set_status_code(9);
+                                } else {
+                                    window.set_status_code(STATUS_LANGUAGE_UNAVAILABLE);
+                                }
+                            }
+                            Err(()) => window.set_status_code(10),
+                        }
+                        window.set_status_detail("".into());
+                    }
+                });
+                continue;
+            }
             let (status_code, status_detail, failed) = match settings_for_memory_worker.lock() {
                 Ok(mut current) => {
                     match update {
                         SettingsUpdate::Memory(memory) => current.memory = memory,
                         SettingsUpdate::AutoConnect(enabled) => current.auto_connect = enabled,
                         SettingsUpdate::Language(language) => current.language = language,
+                        SettingsUpdate::Import(_) => unreachable!(),
                     }
                     match current.save() {
                         Ok(()) => (STATUS_SETTING_SAVED, String::new(), false),
@@ -278,6 +342,36 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
             });
         }
+    });
+    let tx = settings_tx.clone();
+    let weak = window.as_weak();
+    window.on_import_legacy_settings(move || {
+        let Some(window) = weak.upgrade() else {
+            return;
+        };
+        if window.get_import_busy() {
+            return;
+        }
+        window.set_import_busy(true);
+        let weak = window.as_weak();
+        let tx = tx.clone();
+        thread::spawn(move || {
+            if let Some(path) = rfd::FileDialog::new()
+                .set_title("Import legacy launcher settings")
+                .add_filter("JSON", &["json"])
+                .set_file_name("config.json")
+                .pick_file()
+            {
+                if tx.send(SettingsUpdate::Import(path)).is_ok() {
+                    return;
+                }
+            }
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(window) = weak.upgrade() {
+                    window.set_import_busy(false);
+                }
+            });
+        });
     });
     let settings_tx_for_memory = settings_tx.clone();
     window.on_memory_changed(move |value| {

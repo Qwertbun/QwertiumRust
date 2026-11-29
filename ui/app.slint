@@ -1,4 +1,4 @@
-import { Button, CheckBox, ComboBox, Slider, ListView, LineEdit } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, Slider, ListView, LineEdit, ScrollView } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Qwertium";
@@ -39,6 +39,8 @@ export component AppWindow inherits Window {
     callback restore_session(int);
     callback forget_session(int);
     callback sign_out();
+    callback import_legacy_settings();
+    in property <bool> import_busy: false;
 
     VerticalLayout {
         padding: 36px;
@@ -56,6 +58,7 @@ export component AppWindow inherits Window {
 
             ComboBox {
                 width: 180px;
+                enabled: !root.import_busy;
                 model: ["Русский", "English", "Қазақша", "Українська", "Беларуская", "Древнерусский", "Wingdings"];
                 current-index: root.language_index;
                 selected(value) => { root.language_changed(value); }
@@ -63,7 +66,9 @@ export component AppWindow inherits Window {
         }
 
         Button { text: root.show_settings ? @tr("Account") : @tr("Settings"); clicked => { root.show_settings = !root.show_settings; } }
-        if root.show_settings: VerticalLayout {
+        if root.show_settings: ScrollView {
+            min-height: 260px;
+            VerticalLayout {
             spacing: 12px;
         Text {
             text: @tr("Game location");
@@ -83,7 +88,7 @@ export component AppWindow inherits Window {
             minimum: 1024;
             maximum: root.memory_limit;
             value: root.memory;
-            enabled: root.memory_limit > 1024;
+            enabled: root.memory_limit > 1024 && !root.import_busy;
             changed(value) => {
                 let snapped = 1024 + round((value - 1024) / 256) * 256;
                 root.memory = min(snapped, root.memory_limit);
@@ -94,6 +99,7 @@ export component AppWindow inherits Window {
         CheckBox {
             text: @tr("Automatic server login");
             checked: root.auto_connect;
+            enabled: !root.import_busy;
             toggled => { root.auto_connect_changed(self.checked); }
         }
 
@@ -126,6 +132,7 @@ export component AppWindow inherits Window {
 
         Button {
             text: @tr("Change directory");
+            enabled: !root.import_busy;
             clicked => { root.choose_game_directory(); }
         }
 
@@ -138,10 +145,24 @@ export component AppWindow inherits Window {
                 : root.status_code == 6 ? @tr("Could not save setting: {}", root.status_detail)
                 : root.status_code == 7 ? @tr("Settings are unavailable")
                 : root.status_code == 8 ? @tr("Language is unavailable")
+                : root.status_code == 9 ? @tr("Legacy settings imported; previous settings backed up")
+                : root.status_code == 10 ? @tr("Could not import settings. Check the JSON file.")
                 : "";
             color: #9fc8a7;
         }
 
+        Button {
+            text: root.import_busy ? @tr("Importing settings…") : @tr("Import legacy settings");
+            enabled: !root.import_busy;
+            clicked => { root.import_legacy_settings(); }
+        }
+        Text {
+            text: @tr("Imports memory, language and auto-connect. Sessions and game files are not imported.");
+            color: #8d97a8;
+            wrap: word-wrap;
+        }
+
+            }
         }
         if !root.show_settings: VerticalLayout {
             spacing: 12px;

@@ -84,12 +84,15 @@ async fn login(
     remember: bool,
 ) -> Result<Loaded, Failure> {
     client.disconnect();
-    let session: Session = client
-        .request(
-            "auth",
-            Some(serde_json::json!({"login":credentials.login,"password":credentials.password})),
-        )
-        .await?;
+    let mut params = serde_json::json!({"login":credentials.login,"password":credentials.password});
+    if let Some(hwid) = crate::device::fingerprint().await {
+        params["hwid"] = hwid.into();
+        params["hwidVersion"] = crate::device::VERSION.into();
+        tracing::info!("Hardware fingerprint metadata attached");
+    } else {
+        tracing::warn!("Hardware fingerprint unavailable");
+    }
+    let session: Session = client.request("auth", Some(params)).await?;
     if !session.valid() {
         return Err(Failure::Response);
     }

@@ -8,6 +8,7 @@ build = "build.rs"
 keyring = "=4.2.0"
 rsa = { version = "=0.10.0", features = ["hazmat", "pkcs1v15"] }
 sha1 = "=0.11.0"
+sha2 = "=0.11.2"
 hex = "=0.4.3"
 zeroize = { version = "=1.9.2", features = ["derive"] }
 futures-util = { version = "=0.3.34", default-features = false, features = ["std", "sink"] }
@@ -26,3 +27,8 @@ tracing-subscriber = { version = "=0.3.23", default-features = false, features =
 
 [build-dependencies]
 slint-build = "=1.19.0"
+
+[target.'cfg(windows)'.dependencies]
+wmi = { version = "=0.18.4", default-features = false }
+winreg = "=0.56.0"
+regex = "=1.13.2"

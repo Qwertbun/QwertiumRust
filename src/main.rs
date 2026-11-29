@@ -13,6 +13,7 @@ use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 use tracing_appender::non_blocking::WorkerGuard;
 
 mod auth;
+mod device;
 pub mod profile;
 mod rpc;
 mod servers;

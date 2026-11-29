@@ -10,6 +10,8 @@ use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
 
+mod storage;
+
 slint::include_modules!();
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -62,6 +64,23 @@ fn main() -> Result<(), slint::PlatformError> {
     window.set_game_directory(selected.to_string_lossy().into_owned().into());
 
     let weak_window = window.as_weak();
+    let startup_path = selected;
+    let startup_window = weak_window.clone();
+    thread::spawn(move || {
+        let result = storage::ensure_layout(&startup_path);
+        let _ = slint::invoke_from_event_loop(move || {
+            if let Some(window) = startup_window.upgrade() {
+                match result {
+                    Ok(root) => {
+                        window.set_game_directory(root.to_string_lossy().into_owned().into());
+                        window.set_status("Game storage ready".into());
+                    }
+                    Err(error) => window.set_status(format!("Storage unavailable: {error}").into()),
+                }
+            }
+        });
+    });
+
     let settings_for_picker = Arc::clone(&settings);
     window.on_choose_game_directory(move || {
         let weak_window = weak_window.clone();
@@ -80,24 +99,28 @@ fn main() -> Result<(), slint::PlatformError> {
                 return;
             };
 
-            let result = settings
-                .lock()
-                .map_err(|_| "Settings are unavailable".to_owned())
-                .and_then(|mut current| {
-                    current.game_directory = Some(directory.clone());
-                    current.save()
+            let result = storage::ensure_layout(&directory)
+                .map_err(|error| error.to_string())
+                .and_then(|root| {
+                    settings
+                        .lock()
+                        .map_err(|_| "Settings are unavailable".to_owned())
+                        .and_then(|mut current| {
+                            current.game_directory = Some(root.clone());
+                            current.save().map(|()| root)
+                        })
                 });
 
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(window) = weak_window.upgrade() {
                     match result {
-                        Ok(()) => {
-                            window.set_game_directory(
-                                directory.to_string_lossy().into_owned().into(),
-                            );
-                            window.set_status("Game directory saved".into());
+                        Ok(root) => {
+                            window.set_game_directory(root.to_string_lossy().into_owned().into());
+                            window.set_status("Game storage ready and saved".into());
                         }
-                        Err(error) => window.set_status(format!("Could not save: {error}").into()),
+                        Err(error) => {
+                            window.set_status(format!("Could not prepare storage: {error}").into())
+                        }
                     }
                 }
             });

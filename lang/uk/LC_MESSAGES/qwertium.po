@@ -1,0 +1,46 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: uk\n"
+
+msgid "Game location"
+msgstr "Розташування гри"
+
+msgid "Game memory: {} MB"
+msgstr "Виділено оперативної пам’яті: {} МБ"
+
+msgid "Automatic server login"
+msgstr "Автоматичний вхід на сервер"
+
+msgid "Stored preference; applied when game launching is available."
+msgstr "Збережене налаштування; застосовується після перенесення запуску гри."
+
+msgid "Choose where launcher files and game data will be stored."
+msgstr "Виберіть місце для файлів лаунчера та ігрових даних."
+
+msgid "Change directory"
+msgstr "Змінити папку"
+
+msgid "Game storage ready"
+msgstr "Ігрове сховище готове"
+
+msgid "Storage unavailable: {}"
+msgstr "Сховище недоступне: {}"
+
+msgid "Game storage ready and saved"
+msgstr "Сховище готове, вибір збережено"
+
+msgid "Could not prepare storage: {}"
+msgstr "Не вдалося підготувати сховище: {}"
+
+msgid "Setting saved"
+msgstr "Налаштування збережено"
+
+msgid "Could not save setting: {}"
+msgstr "Не вдалося зберегти налаштування: {}"
+
+msgid "Settings are unavailable"
+msgstr "Налаштування недоступні"
+
+msgid "Language is unavailable"
+msgstr "Мова недоступна"

@@ -1,0 +1,46 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ru\n"
+
+msgid "Game location"
+msgstr "Расположение игры"
+
+msgid "Game memory: {} MB"
+msgstr "Выделено оперативной памяти: {} МБ"
+
+msgid "Automatic server login"
+msgstr "Автоматический вход на сервер"
+
+msgid "Stored preference; applied when game launching is available."
+msgstr "Сохранённое предпочтение; применяется после переноса запуска игры."
+
+msgid "Choose where launcher files and game data will be stored."
+msgstr "Выберите, где хранить файлы лаунчера и игровые данные."
+
+msgid "Change directory"
+msgstr "Сменить папку"
+
+msgid "Game storage ready"
+msgstr "Игровое хранилище готово"
+
+msgid "Storage unavailable: {}"
+msgstr "Хранилище недоступно: {}"
+
+msgid "Game storage ready and saved"
+msgstr "Хранилище готово, выбор сохранён"
+
+msgid "Could not prepare storage: {}"
+msgstr "Не удалось подготовить хранилище: {}"
+
+msgid "Setting saved"
+msgstr "Настройка сохранена"
+
+msgid "Could not save setting: {}"
+msgstr "Не удалось сохранить настройку: {}"
+
+msgid "Settings are unavailable"
+msgstr "Настройки недоступны"
+
+msgid "Language is unavailable"
+msgstr "Язык недоступен"

@@ -1,4 +1,4 @@
-import { Button, CheckBox, Slider } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, Slider } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Qwertium";
@@ -7,34 +7,48 @@ export component AppWindow inherits Window {
     background: #11151c;
 
     in-out property <string> game_directory: "";
-    in-out property <string> status: "";
+    in-out property <int> status_code: 0;
+    in-out property <string> status_detail: "";
     in-out property <int> memory: 4096;
     in-out property <int> memory_limit: 4096;
     in-out property <bool> auto_connect: false;
+    in-out property <int> language_index: 0;
     callback choose_game_directory();
     callback memory_changed(int);
     callback auto_connect_changed(bool);
+    callback language_changed(string);
 
     VerticalLayout {
         padding: 36px;
         spacing: 20px;
 
-        Text {
-            text: "Qwertium";
-            color: #f1f4fa;
-            font-size: 30px;
-            font-weight: 700;
+        HorizontalLayout {
+            Text {
+                text: "Qwertium";
+                color: #f1f4fa;
+                font-size: 30px;
+                font-weight: 700;
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            ComboBox {
+                width: 180px;
+                model: ["Русский", "English", "Қазақша", "Українська", "Беларуская", "Древнерусский", "Wingdings"];
+                current-index: root.language_index;
+                selected(value) => { root.language_changed(value); }
+            }
         }
 
         Text {
-            text: "Game storage";
+            text: @tr("Game location");
             color: #c5ccda;
             font-size: 18px;
             font-weight: 600;
         }
 
         Text {
-            text: "Game memory: " + root.memory + " MB";
+            text: @tr("Game memory: {} MB", root.memory);
             color: #c5ccda;
             font-size: 18px;
             font-weight: 600;
@@ -53,18 +67,18 @@ export component AppWindow inherits Window {
         }
 
         CheckBox {
-            text: "Automatically connect to selected server";
+            text: @tr("Automatic server login");
             checked: root.auto_connect;
             toggled => { root.auto_connect_changed(self.checked); }
         }
 
         Text {
-            text: "Saved for a future game launch flow.";
+            text: @tr("Stored preference; applied when game launching is available.");
             color: #8d97a8;
         }
 
         Text {
-            text: "Choose where launcher files and game data will be stored.";
+            text: @tr("Choose where launcher files and game data will be stored.");
             color: #8d97a8;
             wrap: word-wrap;
         }
@@ -86,12 +100,20 @@ export component AppWindow inherits Window {
         }
 
         Button {
-            text: "Choose folder";
+            text: @tr("Change directory");
             clicked => { root.choose_game_directory(); }
         }
 
         Text {
-            text: root.status;
+            text: root.status_code == 1 ? @tr("Game storage ready")
+                : root.status_code == 2 ? @tr("Storage unavailable: {}", root.status_detail)
+                : root.status_code == 3 ? @tr("Game storage ready and saved")
+                : root.status_code == 4 ? @tr("Could not prepare storage: {}", root.status_detail)
+                : root.status_code == 5 ? @tr("Setting saved")
+                : root.status_code == 6 ? @tr("Could not save setting: {}", root.status_detail)
+                : root.status_code == 7 ? @tr("Settings are unavailable")
+                : root.status_code == 8 ? @tr("Language is unavailable")
+                : "";
             color: #9fc8a7;
         }
 

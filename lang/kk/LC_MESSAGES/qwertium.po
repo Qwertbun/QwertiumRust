@@ -1,0 +1,46 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: kk\n"
+
+msgid "Game location"
+msgstr "Ойынның орналасуы"
+
+msgid "Game memory: {} MB"
+msgstr "Бөлінген жедел жад: {} МБ"
+
+msgid "Automatic server login"
+msgstr "Серверге автоматты кіру"
+
+msgid "Stored preference; applied when game launching is available."
+msgstr "Сақталған баптау ойын іске қосылғанда қолданылады."
+
+msgid "Choose where launcher files and game data will be stored."
+msgstr "Лаунчер файлдары мен ойын деректері сақталатын орынды таңдаңыз."
+
+msgid "Change directory"
+msgstr "Қалтаны өзгерту"
+
+msgid "Game storage ready"
+msgstr "Ойын қоймасы дайын"
+
+msgid "Storage unavailable: {}"
+msgstr "Қойма қолжетімсіз: {}"
+
+msgid "Game storage ready and saved"
+msgstr "Ойын қоймасы дайын және таңдау сақталды"
+
+msgid "Could not prepare storage: {}"
+msgstr "Ойын қоймасын дайындау мүмкін болмады: {}"
+
+msgid "Setting saved"
+msgstr "Баптау сақталды"
+
+msgid "Could not save setting: {}"
+msgstr "Баптауды сақтау мүмкін болмады: {}"
+
+msgid "Settings are unavailable"
+msgstr "Баптаулар қолжетімсіз"
+
+msgid "Language is unavailable"
+msgstr "Тіл қолжетімсіз"

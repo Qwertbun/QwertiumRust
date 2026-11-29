@@ -10,6 +10,7 @@ use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
 use sysinfo::{MemoryRefreshKind, RefreshKind, System};
+use tracing_appender::non_blocking::WorkerGuard;
 
 mod storage;
 
@@ -22,12 +23,34 @@ struct Settings {
     memory: u32,
     #[serde(default)]
     auto_connect: bool,
+    #[serde(default = "default_language")]
+    language: String,
 }
 
 enum SettingsUpdate {
     Memory(u32),
     AutoConnect(bool),
+    Language(String),
 }
+
+const LANGUAGES: [(&str, &str); 7] = [
+    ("Русский", "ru"),
+    ("English", "en"),
+    ("Қазақша", "kk"),
+    ("Українська", "uk"),
+    ("Беларуская", "be"),
+    ("Древнерусский", "orv"),
+    ("Wingdings", "wd"),
+];
+
+const STATUS_STORAGE_READY: i32 = 1;
+const STATUS_STORAGE_UNAVAILABLE: i32 = 2;
+const STATUS_STORAGE_SAVED: i32 = 3;
+const STATUS_STORAGE_SAVE_FAILED: i32 = 4;
+const STATUS_SETTING_SAVED: i32 = 5;
+const STATUS_SETTING_SAVE_FAILED: i32 = 6;
+const STATUS_SETTINGS_UNAVAILABLE: i32 = 7;
+const STATUS_LANGUAGE_UNAVAILABLE: i32 = 8;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -35,7 +58,37 @@ impl Default for Settings {
             game_directory: None,
             memory: default_memory(),
             auto_connect: false,
+            language: default_language(),
         }
+    }
+}
+
+fn default_language() -> String {
+    "ru".to_owned()
+}
+
+fn language_index(language: &str) -> usize {
+    LANGUAGES
+        .iter()
+        .position(|(_, code)| *code == language)
+        .unwrap_or(0)
+}
+
+fn language_code(label: &str) -> Option<&'static str> {
+    LANGUAGES
+        .iter()
+        .find_map(|(name, code)| (*name == label).then_some(*code))
+}
+
+fn folder_dialog_title(language: &str) -> &'static str {
+    match language {
+        "ru" => "Выберите папку игры",
+        "kk" => "Ойын қалтасын таңдаңыз",
+        "uk" => "Виберіть папку гри",
+        "be" => "Абярыце папку гульні",
+        "orv" => "Избери папку игры",
+        "wd" => "📁",
+        _ => "Choose game directory",
     }
 }
 
@@ -68,10 +121,14 @@ fn memory_limit() -> u32 {
 
 impl Settings {
     fn load() -> Self {
-        settings_path()
+        let mut settings: Self = settings_path()
             .and_then(|path| fs::read(path).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if !LANGUAGES.iter().any(|(_, code)| *code == settings.language) {
+            settings.language = default_language();
+        }
+        settings
     }
 
     fn save(&self) -> Result<(), String> {
@@ -94,14 +151,50 @@ fn settings_path() -> Option<PathBuf> {
         .map(|directories| directories.config_dir().join("settings.json"))
 }
 
+fn init_logging() -> Option<WorkerGuard> {
+    let log_directory = ProjectDirs::from("com", "Qwertium", "Qwertium")?
+        .cache_dir()
+        .join("logs");
+    if fs::create_dir_all(&log_directory).is_err() {
+        eprintln!("Could not initialize local application logs");
+        return None;
+    }
+
+    let appender = tracing_appender::rolling::daily(log_directory, "qwertium.log");
+    let (writer, guard) = tracing_appender::non_blocking(appender);
+    if tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_max_level(tracing::Level::INFO)
+        .with_writer(writer)
+        .try_init()
+        .is_err()
+    {
+        eprintln!("Could not initialize local application logs");
+        return None;
+    }
+
+    Some(guard)
+}
+
 fn default_game_directory() -> Option<PathBuf> {
     ProjectDirs::from("com", "Qwertium", "Qwertium")
         .map(|directories| directories.data_local_dir().join("game"))
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    let _log_guard = init_logging();
+    tracing::info!("Application starting");
     let window = AppWindow::new()?;
     let settings = Arc::new(Mutex::new(Settings::load()));
+    let initial_language = settings
+        .lock()
+        .ok()
+        .map(|settings| settings.language.clone())
+        .unwrap_or_else(default_language);
+    if slint::select_bundled_translation(&initial_language).is_err() {
+        tracing::warn!("Could not select the saved language");
+    }
+    window.set_language_index(language_index(&initial_language) as i32);
     let max_memory = memory_limit();
     let initial_memory = settings
         .lock()
@@ -132,10 +225,16 @@ fn main() -> Result<(), slint::PlatformError> {
             if let Some(window) = startup_window.upgrade() {
                 match result {
                     Ok(root) => {
+                        tracing::info!("Game storage is ready");
                         window.set_game_directory(root.to_string_lossy().into_owned().into());
-                        window.set_status("Game storage ready".into());
+                        window.set_status_code(STATUS_STORAGE_READY);
+                        window.set_status_detail("".into());
                     }
-                    Err(error) => window.set_status(format!("Storage unavailable: {error}").into()),
+                    Err(error) => {
+                        tracing::warn!(error_kind = ?error.kind(), "Game storage is unavailable");
+                        window.set_status_code(STATUS_STORAGE_UNAVAILABLE);
+                        window.set_status_detail(error.to_string().into());
+                    }
                 }
             }
         });
@@ -148,23 +247,28 @@ fn main() -> Result<(), slint::PlatformError> {
     let settings_for_memory_worker = Arc::clone(&settings_for_memory);
     thread::spawn(move || {
         for update in settings_rx {
-            let status = match settings_for_memory_worker.lock() {
+            let (status_code, status_detail, failed) = match settings_for_memory_worker.lock() {
                 Ok(mut current) => {
                     match update {
                         SettingsUpdate::Memory(memory) => current.memory = memory,
                         SettingsUpdate::AutoConnect(enabled) => current.auto_connect = enabled,
+                        SettingsUpdate::Language(language) => current.language = language,
                     }
-                    current
-                        .save()
-                        .map(|()| "Setting saved".to_owned())
-                        .unwrap_or_else(|error| format!("Could not save setting: {error}"))
+                    match current.save() {
+                        Ok(()) => (STATUS_SETTING_SAVED, String::new(), false),
+                        Err(error) => (STATUS_SETTING_SAVE_FAILED, error, true),
+                    }
                 }
-                Err(_) => "Settings are unavailable".to_owned(),
+                Err(_) => (STATUS_SETTINGS_UNAVAILABLE, String::new(), true),
             };
+            if failed {
+                tracing::warn!("Could not save launcher settings");
+            }
             let weak = weak_for_memory.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(window) = weak.upgrade() {
-                    window.set_status(status.into());
+                    window.set_status_code(status_code);
+                    window.set_status_detail(status_detail.into());
                 }
             });
         }
@@ -180,17 +284,38 @@ fn main() -> Result<(), slint::PlatformError> {
         let _ = settings_tx_for_auto_connect.send(SettingsUpdate::AutoConnect(enabled));
     });
 
+    let settings_tx_for_language = settings_tx.clone();
+    let weak_for_language = window.as_weak();
+    window.on_language_changed(move |label| {
+        let Some(language) = language_code(label.as_str()) else {
+            return;
+        };
+        if slint::select_bundled_translation(language).is_err() {
+            tracing::warn!("Could not select the requested language");
+            if let Some(window) = weak_for_language.upgrade() {
+                window.set_status_code(STATUS_LANGUAGE_UNAVAILABLE);
+                window.set_status_detail("Language is unavailable".into());
+            }
+            return;
+        }
+        if let Some(window) = weak_for_language.upgrade() {
+            window.set_language_index(language_index(language) as i32);
+        }
+        let _ = settings_tx_for_language.send(SettingsUpdate::Language(language.to_owned()));
+    });
+
     window.on_choose_game_directory(move || {
         let weak_window = weak_window.clone();
         let settings = Arc::clone(&settings_for_picker);
         thread::spawn(move || {
-            let initial_directory = settings
+            let (initial_directory, language) = settings
                 .lock()
                 .ok()
-                .and_then(|current| current.game_directory.clone())
-                .or_else(default_game_directory);
+                .map(|current| (current.game_directory.clone(), current.language.clone()))
+                .unwrap_or((None, default_language()));
+            let initial_directory = initial_directory.or_else(default_game_directory);
             let Some(directory) = rfd::FileDialog::new()
-                .set_title("Choose game directory")
+                .set_title(folder_dialog_title(&language))
                 .set_directory(initial_directory.unwrap_or_default())
                 .pick_folder()
             else {
@@ -208,16 +333,23 @@ fn main() -> Result<(), slint::PlatformError> {
                             current.save().map(|()| root)
                         })
                 });
+            if result.is_err() {
+                tracing::warn!("Could not prepare or save the selected game directory");
+            } else {
+                tracing::info!("Selected game storage is ready");
+            }
 
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(window) = weak_window.upgrade() {
                     match result {
                         Ok(root) => {
                             window.set_game_directory(root.to_string_lossy().into_owned().into());
-                            window.set_status("Game storage ready and saved".into());
+                            window.set_status_code(STATUS_STORAGE_SAVED);
+                            window.set_status_detail("".into());
                         }
                         Err(error) => {
-                            window.set_status(format!("Could not prepare storage: {error}").into())
+                            window.set_status_code(STATUS_STORAGE_SAVE_FAILED);
+                            window.set_status_detail(error.into());
                         }
                     }
                 }
@@ -225,5 +357,7 @@ fn main() -> Result<(), slint::PlatformError> {
         });
     });
 
-    window.run()
+    let result = window.run();
+    tracing::info!("Application stopped");
+    result
 }

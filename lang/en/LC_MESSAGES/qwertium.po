@@ -1,0 +1,46 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+
+msgid "Game location"
+msgstr "Game location"
+
+msgid "Game memory: {} MB"
+msgstr "Game memory: {} MB"
+
+msgid "Automatic server login"
+msgstr "Automatic server login"
+
+msgid "Stored preference; applied when game launching is available."
+msgstr "Stored preference; applied when game launching is available."
+
+msgid "Choose where launcher files and game data will be stored."
+msgstr "Choose where launcher files and game data will be stored."
+
+msgid "Change directory"
+msgstr "Change directory"
+
+msgid "Game storage ready"
+msgstr "Game storage ready"
+
+msgid "Storage unavailable: {}"
+msgstr "Storage unavailable: {}"
+
+msgid "Game storage ready and saved"
+msgstr "Game storage ready and saved"
+
+msgid "Could not prepare storage: {}"
+msgstr "Could not prepare storage: {}"
+
+msgid "Setting saved"
+msgstr "Setting saved"
+
+msgid "Could not save setting: {}"
+msgstr "Could not save setting: {}"
+
+msgid "Settings are unavailable"
+msgstr "Settings are unavailable"
+
+msgid "Language is unavailable"
+msgstr "Language is unavailable"

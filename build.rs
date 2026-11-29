@@ -1,3 +1,7 @@
 fn main() {
-    slint_build::compile("ui/app.slint").expect("compile UI");
+    let config = slint_build::CompilerConfiguration::new()
+        .with_bundled_translations("lang")
+        .with_default_translation_context(slint_build::DefaultTranslationContext::None);
+    slint_build::compile_with_config("ui/app.slint", config).expect("compile UI");
+    println!("cargo:rerun-if-changed=lang");
 }

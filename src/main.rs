@@ -24,6 +24,12 @@ slint::include_modules!();
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct Settings {
+    #[serde(default)]
+    full_screen: bool,
+    #[serde(default)]
+    start_debug: bool,
+    #[serde(default)]
+    turbo_mode: bool,
     game_directory: Option<PathBuf>,
     #[serde(default = "default_memory")]
     memory: u32,
@@ -37,7 +43,8 @@ enum SettingsUpdate {
     Memory(u32),
     AutoConnect(bool),
     Language(String),
-    Import(PathBuf),
+    Import(PathBuf, bool),
+    GamePreferences(bool, bool, bool),
 }
 
 const LANGUAGES: [(&str, &str); 7] = [
@@ -62,6 +69,9 @@ const STATUS_LANGUAGE_UNAVAILABLE: i32 = 8;
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            full_screen: false,
+            start_debug: false,
+            turbo_mode: false,
             game_directory: None,
             memory: default_memory(),
             auto_connect: false,
@@ -127,8 +137,26 @@ fn memory_limit() -> u32 {
 }
 
 impl Settings {
-    fn import(&self, imported: legacy::ImportedSettings, memory_limit: u32) -> Result<Self, ()> {
+    fn import(
+        &self,
+        imported: legacy::ImportedSettings,
+        memory_limit: u32,
+        use_directory: bool,
+    ) -> Result<Self, ()> {
         let mut next = self.clone();
+        if use_directory {
+            let directory = imported.dir.as_ref().ok_or(())?;
+            next.game_directory = Some(storage::existing_layout(directory).map_err(|_| ())?);
+        }
+        if let Some(value) = imported.full_screen {
+            next.full_screen = value;
+        }
+        if let Some(value) = imported.start_debug {
+            next.start_debug = value;
+        }
+        if let Some(value) = imported.turbo_mode {
+            next.turbo_mode = value;
+        }
         if let Some(memory) = imported.memory {
             next.memory = memory.clamp(1024, memory_limit);
         }
@@ -222,6 +250,11 @@ fn main() -> Result<(), slint::PlatformError> {
     let window = AppWindow::new()?;
     let _servers = servers::attach(&window);
     let settings = Arc::new(Mutex::new(Settings::load()));
+    if let Ok(current) = settings.lock() {
+        window.set_game_full_screen(current.full_screen);
+        window.set_start_debug(current.start_debug);
+        window.set_turbo_mode(current.turbo_mode);
+    }
     let initial_language = settings
         .lock()
         .ok()
@@ -283,10 +316,10 @@ fn main() -> Result<(), slint::PlatformError> {
     let settings_for_memory_worker = Arc::clone(&settings_for_memory);
     thread::spawn(move || {
         for update in settings_rx {
-            if let SettingsUpdate::Import(path) = &update {
+            if let SettingsUpdate::Import(path, use_directory) = &update {
                 let result = legacy::read(path).and_then(|imported| {
                     let mut current = settings_for_memory_worker.lock().map_err(|_| ())?;
-                    let next = current.import(imported, max_memory)?;
+                    let next = current.import(imported, max_memory, *use_directory)?;
                     *current = next.clone();
                     Ok(next)
                 });
@@ -299,6 +332,14 @@ fn main() -> Result<(), slint::PlatformError> {
                         window.set_import_busy(false);
                         match result {
                             Ok(settings) => {
+                                window.set_game_full_screen(settings.full_screen);
+                                window.set_start_debug(settings.start_debug);
+                                window.set_turbo_mode(settings.turbo_mode);
+                                if let Some(path) = settings.game_directory {
+                                    window.set_game_directory(
+                                        path.to_string_lossy().into_owned().into(),
+                                    );
+                                }
                                 window.set_memory(settings.memory as i32);
                                 window.set_auto_connect(settings.auto_connect);
                                 window
@@ -322,7 +363,12 @@ fn main() -> Result<(), slint::PlatformError> {
                         SettingsUpdate::Memory(memory) => current.memory = memory,
                         SettingsUpdate::AutoConnect(enabled) => current.auto_connect = enabled,
                         SettingsUpdate::Language(language) => current.language = language,
-                        SettingsUpdate::Import(_) => unreachable!(),
+                        SettingsUpdate::Import(..) => unreachable!(),
+                        SettingsUpdate::GamePreferences(full_screen, start_debug, turbo_mode) => {
+                            current.full_screen = full_screen;
+                            current.start_debug = start_debug;
+                            current.turbo_mode = turbo_mode;
+                        }
                     }
                     match current.save() {
                         Ok(()) => (STATUS_SETTING_SAVED, String::new(), false),
@@ -353,6 +399,7 @@ fn main() -> Result<(), slint::PlatformError> {
             return;
         }
         window.set_import_busy(true);
+        let use_directory = window.get_import_directory();
         let weak = window.as_weak();
         let tx = tx.clone();
         thread::spawn(move || {
@@ -362,7 +409,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 .set_file_name("config.json")
                 .pick_file()
             {
-                if tx.send(SettingsUpdate::Import(path)).is_ok() {
+                if tx.send(SettingsUpdate::Import(path, use_directory)).is_ok() {
                     return;
                 }
             }
@@ -372,6 +419,17 @@ fn main() -> Result<(), slint::PlatformError> {
                 }
             });
         });
+    });
+    let tx = settings_tx.clone();
+    let weak = window.as_weak();
+    window.on_game_preferences_changed(move || {
+        if let Some(w) = weak.upgrade() {
+            let _ = tx.send(SettingsUpdate::GamePreferences(
+                w.get_game_full_screen(),
+                w.get_start_debug(),
+                w.get_turbo_mode(),
+            ));
+        }
     });
     let settings_tx_for_memory = settings_tx.clone();
     window.on_memory_changed(move |value| {

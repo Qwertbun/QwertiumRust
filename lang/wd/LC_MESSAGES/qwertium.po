@@ -158,3 +158,18 @@ msgstr "Import legacy settings"
 
 msgid "Imports memory, language and auto-connect. Sessions and game files are not imported."
 msgstr "Imports memory, language and auto-connect. Sessions and game files are not imported."
+
+msgid "Use existing legacy game directory"
+msgstr "Use existing legacy game directory"
+
+msgid "Fullscreen game"
+msgstr "Fullscreen game"
+
+msgid "Game debug mode"
+msgstr "Game debug mode"
+
+msgid "Turbo mode"
+msgstr "Turbo mode"
+
+msgid "Imports game preferences. The existing game directory is optional; sessions are not imported."
+msgstr "Imports game preferences. The existing game directory is optional; sessions are not imported."

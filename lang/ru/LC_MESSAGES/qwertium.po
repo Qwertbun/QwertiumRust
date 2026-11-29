@@ -158,3 +158,18 @@ msgstr "Импортировать настройки старого лаунч�
 
 msgid "Imports memory, language and auto-connect. Sessions and game files are not imported."
 msgstr "Импортирует память, язык и автоподключение. Сессии и игровые файлы не переносятся."
+
+msgid "Use existing legacy game directory"
+msgstr "Подключить существующую папку игры из старого конфига"
+
+msgid "Fullscreen game"
+msgstr "Полноэкранная игра"
+
+msgid "Game debug mode"
+msgstr "Отладочный режим игры"
+
+msgid "Turbo mode"
+msgstr "Турбо-режим"
+
+msgid "Imports game preferences. The existing game directory is optional; sessions are not imported."
+msgstr "Импортируются игровые настройки. Папка игры подключается по флажку; сессии не импортируются."

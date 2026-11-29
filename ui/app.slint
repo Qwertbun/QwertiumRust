@@ -41,6 +41,11 @@ export component AppWindow inherits Window {
     callback sign_out();
     callback import_legacy_settings();
     in property <bool> import_busy: false;
+    in-out property <bool> import_directory: false;
+    in-out property <bool> game_full_screen: false;
+    in-out property <bool> start_debug: false;
+    in-out property <bool> turbo_mode: false;
+    callback game_preferences_changed();
 
     VerticalLayout {
         padding: 36px;
@@ -156,8 +161,12 @@ export component AppWindow inherits Window {
             enabled: !root.import_busy;
             clicked => { root.import_legacy_settings(); }
         }
+        CheckBox { text: @tr("Use existing legacy game directory"); checked <=> root.import_directory; enabled: !root.import_busy; }
+        CheckBox { text: @tr("Fullscreen game"); checked <=> root.game_full_screen; enabled: !root.import_busy; toggled => { root.game_preferences_changed(); } }
+        CheckBox { text: @tr("Game debug mode"); checked <=> root.start_debug; enabled: !root.import_busy; toggled => { root.game_preferences_changed(); } }
+        CheckBox { text: @tr("Turbo mode"); checked <=> root.turbo_mode; enabled: !root.import_busy; toggled => { root.game_preferences_changed(); } }
         Text {
-            text: @tr("Imports memory, language and auto-connect. Sessions and game files are not imported.");
+            text: @tr("Imports game preferences. The existing game directory is optional; sessions are not imported.");
             color: #8d97a8;
             wrap: word-wrap;
         }

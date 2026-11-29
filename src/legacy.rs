@@ -10,6 +10,13 @@ struct Config {
 
 #[derive(Deserialize)]
 pub struct ImportedSettings {
+    pub dir: Option<std::path::PathBuf>,
+    #[serde(rename = "fullScreen")]
+    pub full_screen: Option<bool>,
+    #[serde(rename = "startDebug")]
+    pub start_debug: Option<bool>,
+    #[serde(rename = "turboMode")]
+    pub turbo_mode: Option<bool>,
     pub memory: Option<u32>,
     #[serde(rename = "autoConnect")]
     pub auto_connect: Option<bool>,
@@ -29,7 +36,14 @@ pub fn read(path: &Path) -> Result<ImportedSettings, ()> {
     }
     let config: Config = serde_json::from_slice(&bytes).map_err(|_| ())?;
     let settings = config.client;
-    if settings.memory.is_none() && settings.auto_connect.is_none() && settings.language.is_none() {
+    if settings.memory.is_none()
+        && settings.auto_connect.is_none()
+        && settings.language.is_none()
+        && settings.dir.is_none()
+        && settings.full_screen.is_none()
+        && settings.start_debug.is_none()
+        && settings.turbo_mode.is_none()
+    {
         return Err(());
     }
     if settings.language.as_ref().is_some_and(|language| {

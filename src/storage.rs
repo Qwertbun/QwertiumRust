@@ -5,6 +5,25 @@ use std::{
 
 const STORAGE_DIRECTORIES: [&str; 4] = ["assets", "clients", "libraries", "java"];
 
+pub fn existing_layout(root: &Path) -> io::Result<PathBuf> {
+    let root = resolve_path(root)?.canonicalize()?;
+    validate_storage_path(&root)?;
+    for name in STORAGE_DIRECTORIES {
+        let directory = root.join(name);
+        let metadata = fs::symlink_metadata(&directory)?;
+        if metadata.file_type().is_symlink()
+            || !metadata.is_dir()
+            || !directory.canonicalize()?.starts_with(&root)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Invalid existing game storage",
+            ));
+        }
+    }
+    Ok(remove_verbatim_prefix(&root))
+}
+
 pub fn ensure_layout(root: &Path) -> io::Result<PathBuf> {
     let canonical_root = resolve_path(root)?;
     validate_storage_path(&canonical_root)?;

@@ -20,6 +20,13 @@ struct Settings {
     game_directory: Option<PathBuf>,
     #[serde(default = "default_memory")]
     memory: u32,
+    #[serde(default)]
+    auto_connect: bool,
+}
+
+enum SettingsUpdate {
+    Memory(u32),
+    AutoConnect(bool),
 }
 
 impl Default for Settings {
@@ -27,6 +34,7 @@ impl Default for Settings {
         Self {
             game_directory: None,
             memory: default_memory(),
+            auto_connect: false,
         }
     }
 }
@@ -102,6 +110,11 @@ fn main() -> Result<(), slint::PlatformError> {
         .unwrap_or_else(default_memory);
     window.set_memory_limit(max_memory as i32);
     window.set_memory(initial_memory as i32);
+    let initial_auto_connect = settings
+        .lock()
+        .ok()
+        .is_some_and(|settings| settings.auto_connect);
+    window.set_auto_connect(initial_auto_connect);
     let selected = settings
         .lock()
         .ok()
@@ -131,17 +144,20 @@ fn main() -> Result<(), slint::PlatformError> {
     let settings_for_picker = Arc::clone(&settings);
     let settings_for_memory = Arc::clone(&settings);
     let weak_for_memory = window.as_weak();
-    let (memory_tx, memory_rx) = std::sync::mpsc::channel();
+    let (settings_tx, settings_rx) = std::sync::mpsc::channel();
     let settings_for_memory_worker = Arc::clone(&settings_for_memory);
     thread::spawn(move || {
-        for memory in memory_rx {
+        for update in settings_rx {
             let status = match settings_for_memory_worker.lock() {
                 Ok(mut current) => {
-                    current.memory = memory;
+                    match update {
+                        SettingsUpdate::Memory(memory) => current.memory = memory,
+                        SettingsUpdate::AutoConnect(enabled) => current.auto_connect = enabled,
+                    }
                     current
                         .save()
-                        .map(|()| "Memory setting saved".to_owned())
-                        .unwrap_or_else(|error| format!("Could not save memory setting: {error}"))
+                        .map(|()| "Setting saved".to_owned())
+                        .unwrap_or_else(|error| format!("Could not save setting: {error}"))
                 }
                 Err(_) => "Settings are unavailable".to_owned(),
             };
@@ -153,9 +169,15 @@ fn main() -> Result<(), slint::PlatformError> {
             });
         }
     });
+    let settings_tx_for_memory = settings_tx.clone();
     window.on_memory_changed(move |value| {
         let memory = (value as u32).clamp(1024, max_memory);
-        let _ = memory_tx.send(memory);
+        let _ = settings_tx_for_memory.send(SettingsUpdate::Memory(memory));
+    });
+
+    let settings_tx_for_auto_connect = settings_tx.clone();
+    window.on_auto_connect_changed(move |enabled| {
+        let _ = settings_tx_for_auto_connect.send(SettingsUpdate::AutoConnect(enabled));
     });
 
     window.on_choose_game_directory(move || {

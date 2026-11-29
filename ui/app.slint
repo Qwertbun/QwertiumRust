@@ -1,4 +1,4 @@
-import { Button, Slider } from "std-widgets.slint";
+import { Button, CheckBox, Slider } from "std-widgets.slint";
 
 export component AppWindow inherits Window {
     title: "Qwertium";
@@ -10,8 +10,10 @@ export component AppWindow inherits Window {
     in-out property <string> status: "";
     in-out property <int> memory: 4096;
     in-out property <int> memory_limit: 4096;
+    in-out property <bool> auto_connect: false;
     callback choose_game_directory();
     callback memory_changed(int);
+    callback auto_connect_changed(bool);
 
     VerticalLayout {
         padding: 36px;
@@ -48,6 +50,17 @@ export component AppWindow inherits Window {
                 root.memory = min(snapped, root.memory_limit);
                 root.memory_changed(root.memory);
             }
+        }
+
+        CheckBox {
+            text: "Automatically connect to selected server";
+            checked: root.auto_connect;
+            toggled => { root.auto_connect_changed(self.checked); }
+        }
+
+        Text {
+            text: "Saved for a future game launch flow.";
+            color: #8d97a8;
         }
 
         Text {

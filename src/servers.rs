@@ -18,6 +18,9 @@ enum Command {
     Forget(usize),
     Logout,
     Cancel,
+    Start(crate::game::Options),
+    Mods(crate::game::Options),
+    ToggleMod(crate::game::Options, usize),
     Shutdown,
 }
 
@@ -137,13 +140,49 @@ pub fn attach(window: &AppWindow) -> Worker {
             let mut session: Option<Session> = None;
             let mut servers = Vec::new();
             let mut _selection: Option<(Server, Box<Profile>)> = None;
+            let mut client_mods = Vec::new();
+            let mut mods_context: Option<(std::path::PathBuf,String)> = None;
             while let Some(command) = receiver.recv().await {
+                let command = match command {
+                    Command::Start(options) => {
+                        let progress = crate::game::Progress::new(weak.clone());
+                        let result = if let (Some((server, profile)), Some(session)) = (_selection.as_ref(), session.as_ref()) {
+                            tokio::select! {
+                                result = crate::game::run(&mut client, profile, server, session, options, progress.clone()) => Some(result),
+                                command = receiver.recv() => {
+                                    progress.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                                    if matches!(command,None|Some(Command::Shutdown)){break;}
+                                    None
+                                }
+                            }
+                        } else {Some(Err(anyhow::anyhow!("Select a server and sign in before launching")))};
+                        let (phase,error) = match result {Some(Ok(()))=>(9,String::new()),None=>(11,String::new()),Some(Err(error))=>(10,error.to_string())};
+                        let w=weak.clone();let _=slint::invoke_from_event_loop(move||if let Some(w)=w.upgrade(){w.set_game_busy(false);w.set_servers_busy(false);w.set_game_phase(phase);w.set_game_error(error.into());});
+                        continue;
+                    }
+                    Command::Mods(ref options)|Command::ToggleMod(ref options,_) => {
+                        let toggle = match &command {Command::ToggleMod(_,index)=>Some(*index),_=>None};
+                        let operation=async {
+                            let (_,profile)=_selection.as_ref().ok_or_else(||anyhow::anyhow!("Select a server"))?;
+                            let root=crate::storage::existing_layout(&options.root)?;
+                            let http=crate::game::download::Http::new(crate::game::Progress::new(weak.clone()))?;
+                            if let Some(index)=toggle {anyhow::ensure!(mods_context.as_ref()==Some(&(options.root.clone(),profile.uuid.clone())),"Refresh client mods after changing the game directory");let modification=client_mods.get(index).ok_or_else(||anyhow::anyhow!("Select a mod"))?;crate::game::mods::toggle(&root,&profile.client_dir,modification)?;}
+                            crate::game::mods::list(&http,&root,&profile.client_dir).await
+                        };
+                        let result=tokio::select!{result=operation=>result, command=receiver.recv()=>{if matches!(command,None|Some(Command::Shutdown)){break;}Err(anyhow::anyhow!("Mod operation cancelled"))}};
+                        let (rows,error)=match result {Ok(mods)=>{let rows=mods.iter().map(|m|format!("{} · {}",if m.enabled{"✓"}else{"○"},m.name).into()).collect::<Vec<slint::SharedString>>();client_mods=mods;mods_context=_selection.as_ref().map(|(_,p)|(options.root.clone(),p.uuid.clone()));(rows,String::new())},Err(e)=>(Vec::new(),e.to_string())};
+                        let w=weak.clone();let _=slint::invoke_from_event_loop(move||if let Some(w)=w.upgrade(){w.set_servers_busy(false);w.set_client_mods(ModelRc::new(VecModel::from(rows)));w.set_game_error(error.into());});
+                        continue;
+                    }
+                    other=>other,
+                };
                 match command {
                     Command::Shutdown => break,
                     Command::Cancel => continue,
                     _ => {}
                 }
                 _selection = None;
+                client_mods.clear(); mods_context=None;
                 if matches!(command, Command::Login(..) | Command::Restore(_) | Command::Logout) { session = None; }
                 let result = tokio::select! {
                     result = tokio::time::timeout(Duration::from_secs(30), load(&command, &servers, &mut client, &mut saved)) => {
@@ -257,6 +296,51 @@ pub fn attach(window: &AppWindow) -> Worker {
     window.on_cancel_servers(move || {
         let _ = cancel_sender.send(Command::Cancel);
     });
+    let tx = sender.clone();
+    let weak = window.as_weak();
+    window.on_start_game(move || {
+        if let Some(w) = ready(&weak, 10) {
+            w.set_game_busy(true);
+            w.set_game_error("".into());
+            w.set_game_log("".into());
+            w.set_game_phase(1);
+            if tx
+                .send(Command::Start(crate::game::Options::from_window(&w)))
+                .is_err()
+            {
+                w.set_game_busy(false);
+                w.set_servers_busy(false);
+            }
+        }
+    });
+    let tx = sender.clone();
+    window.on_stop_game(move || {
+        let _ = tx.send(Command::Cancel);
+    });
+    let tx = sender.clone();
+    let weak = window.as_weak();
+    window.on_load_mods(move || {
+        if let Some(w) = ready(&weak, 10) {
+            send(
+                &tx,
+                Command::Mods(crate::game::Options::from_window(&w)),
+                &w,
+            );
+        }
+    });
+    let tx = sender.clone();
+    let weak = window.as_weak();
+    window.on_toggle_mod(move |index| {
+        if index >= 0 {
+            if let Some(w) = ready(&weak, 10) {
+                send(
+                    &tx,
+                    Command::ToggleMod(crate::game::Options::from_window(&w), index as usize),
+                    &w,
+                );
+            }
+        }
+    });
     Worker {
         sender,
         thread: Some(thread),
@@ -267,6 +351,7 @@ fn clear_selection(window: &AppWindow) {
     window.set_selected_server("".into());
     window.set_profile_version("".into());
     window.set_profile_java(0);
+    window.set_client_mods(ModelRc::new(VecModel::default()));
 }
 
 fn ready(weak: &slint::Weak<AppWindow>, status: i32) -> Option<AppWindow> {

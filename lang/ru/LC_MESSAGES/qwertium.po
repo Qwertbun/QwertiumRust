@@ -173,3 +173,45 @@ msgstr "Турбо-режим"
 
 msgid "Imports game preferences. The existing game directory is optional; sessions are not imported."
 msgstr "Импортируются игровые настройки. Папка игры подключается по флажку; сессии не импортируются."
+
+msgid "Play"
+msgstr "Играть"
+
+msgid "Stop game / cancel download"
+msgstr "Остановить игру / загрузку"
+
+msgid "Client mods"
+msgstr "Клиентские моды"
+
+msgid "Checking update plan…"
+msgstr "Проверка плана обновления…"
+
+msgid "Checking assets…"
+msgstr "Проверка ресурсов…"
+
+msgid "Checking libraries…"
+msgstr "Проверка библиотек…"
+
+msgid "Updating client…"
+msgstr "Обновление клиента…"
+
+msgid "Preparing Java…"
+msgstr "Подготовка Java…"
+
+msgid "Checking authentication agent…"
+msgstr "Проверка агента авторизации…"
+
+msgid "Preparing game…"
+msgstr "Подготовка игры…"
+
+msgid "Game running"
+msgstr "Игра запущена"
+
+msgid "Game closed"
+msgstr "Игра закрыта"
+
+msgid "Could not launch game"
+msgstr "Ошибка запуска игры"
+
+msgid "Game operation stopped"
+msgstr "Операция остановлена"

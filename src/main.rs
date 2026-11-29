@@ -14,6 +14,7 @@ use tracing_appender::non_blocking::WorkerGuard;
 
 mod auth;
 mod device;
+mod game;
 mod legacy;
 pub mod profile;
 mod rpc;

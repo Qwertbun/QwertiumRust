@@ -5,6 +5,7 @@ edition = "2024"
 build = "build.rs"
 
 [dependencies]
+regex = "=1.13.2"
 keyring = "=4.2.0"
 rsa = { version = "=0.10.0", features = ["hazmat", "pkcs1v15"] }
 sha1 = "=0.11.0"
@@ -12,7 +13,7 @@ sha2 = "=0.11.2"
 hex = "=0.4.3"
 zeroize = { version = "=1.9.2", features = ["derive"] }
 futures-util = { version = "=0.3.34", default-features = false, features = ["std", "sink"] }
-tokio = { version = "=1.54.1", features = ["rt", "net", "time", "sync", "macros"] }
+tokio = { version = "=1.54.1", features = ["rt", "net", "time", "sync", "macros", "fs", "io-util", "process"] }
 tokio-tungstenite = { version = "=0.30.0", features = ["native-tls"] }
 atomicwrites = "=0.4.4"
 directories = "=6.0.0"
@@ -24,6 +25,15 @@ sysinfo = { version = "=0.40.4", default-features = false, features = ["system"]
 tracing = "=0.1.44"
 tracing-appender = "=0.2.5"
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt"] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["native-tls", "json", "stream"] }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate"] }
+anyhow = "=1.0.105"
+flate2 = "=1.1.11"
+tar = "=0.4.46"
+md-5 = "=0.11.0"
+unicode-normalization = "=0.1.26"
+tempfile = "=3.27.0"
+notify = "=9.0.0"
 
 [build-dependencies]
 slint-build = "=1.19.0"
@@ -31,4 +41,3 @@ slint-build = "=1.19.0"
 [target.'cfg(windows)'.dependencies]
 wmi = { version = "=0.18.4", default-features = false }
 winreg = "=0.56.0"
-regex = "=1.13.2"

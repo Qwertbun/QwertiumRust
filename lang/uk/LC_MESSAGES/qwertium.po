@@ -173,3 +173,45 @@ msgstr "Turbo mode"
 
 msgid "Imports game preferences. The existing game directory is optional; sessions are not imported."
 msgstr "Imports game preferences. The existing game directory is optional; sessions are not imported."
+
+msgid "Play"
+msgstr "Play"
+
+msgid "Stop game / cancel download"
+msgstr "Stop game / cancel download"
+
+msgid "Client mods"
+msgstr "Client mods"
+
+msgid "Checking update plan…"
+msgstr "Checking update plan…"
+
+msgid "Checking assets…"
+msgstr "Checking assets…"
+
+msgid "Checking libraries…"
+msgstr "Checking libraries…"
+
+msgid "Updating client…"
+msgstr "Updating client…"
+
+msgid "Preparing Java…"
+msgstr "Preparing Java…"
+
+msgid "Checking authentication agent…"
+msgstr "Checking authentication agent…"
+
+msgid "Preparing game…"
+msgstr "Preparing game…"
+
+msgid "Game running"
+msgstr "Game running"
+
+msgid "Game closed"
+msgstr "Game closed"
+
+msgid "Could not launch game"
+msgstr "Could not launch game"
+
+msgid "Game operation stopped"
+msgstr "Game operation stopped"

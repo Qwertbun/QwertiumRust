@@ -3,7 +3,7 @@ import { Button, CheckBox, ComboBox, Slider, ListView, LineEdit, ScrollView } fr
 export component AppWindow inherits Window {
     title: "Qwertium";
     width: 760px;
-    height: 700px;
+    height: 880px;
     background: #11151c;
 
     in-out property <string> game_directory: "";
@@ -46,10 +46,20 @@ export component AppWindow inherits Window {
     in-out property <bool> start_debug: false;
     in-out property <bool> turbo_mode: false;
     callback game_preferences_changed();
+    in property <bool> game_busy: false;
+    in property <int> game_phase: 0;
+    in property <string> game_progress;
+    in property <string> game_error;
+    in property <string> game_log;
+    in property <[string]> client_mods;
+    callback start_game();
+    callback stop_game();
+    callback load_mods();
+    callback toggle_mod(int);
 
     VerticalLayout {
         padding: 36px;
-        spacing: 20px;
+        spacing: 12px;
 
         HorizontalLayout {
             Text {
@@ -72,6 +82,7 @@ export component AppWindow inherits Window {
 
         Button { text: root.show_settings ? @tr("Account") : @tr("Settings"); clicked => { root.show_settings = !root.show_settings; } }
         if root.show_settings: ScrollView {
+            enabled: !root.game_busy && !root.servers_busy;
             min-height: 260px;
             VerticalLayout {
             spacing: 12px;
@@ -239,6 +250,39 @@ export component AppWindow inherits Window {
         if root.selected_server != "": Text {
             text: @tr("Minecraft: {} · Java: {}", root.profile_version, root.profile_java);
             color: #dce3ef;
+        }
+        if root.selected_server != "" && !root.show_settings: VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                Button { text: @tr("Play"); enabled: root.authenticated && !root.servers_busy && !root.import_busy; clicked => { root.start_game(); } }
+                Button { text: @tr("Stop game / cancel download"); enabled: root.game_busy; clicked => { root.stop_game(); } }
+                Button { text: @tr("Client mods"); enabled: !root.servers_busy && !root.import_busy; clicked => { root.load_mods(); } }
+            }
+            Text {
+                text: root.game_phase == 1 ? @tr("Checking update plan…")
+                    : root.game_phase == 2 ? @tr("Checking assets…")
+                    : root.game_phase == 3 ? @tr("Checking libraries…")
+                    : root.game_phase == 4 ? @tr("Updating client…")
+                    : root.game_phase == 5 ? @tr("Preparing Java…")
+                    : root.game_phase == 6 ? @tr("Checking authentication agent…")
+                    : root.game_phase == 7 ? @tr("Preparing game…")
+                    : root.game_phase == 8 ? @tr("Game running")
+                    : root.game_phase == 9 ? @tr("Game closed")
+                    : root.game_phase == 10 ? @tr("Could not launch game")
+                    : root.game_phase == 11 ? @tr("Game operation stopped") : "";
+                color: #c5ccda;
+            }
+            if root.game_busy: Text { text: root.game_progress; color: #9fc8a7; }
+            if root.game_error != "": Text { text: root.game_error; color: #ef9b95; wrap: word-wrap; }
+            if root.client_mods.length > 0: ListView {
+                min-height: 72px;
+                max-height: 120px;
+                for modification[index] in root.client_mods: Button { text: modification; enabled: !root.servers_busy; clicked => { root.toggle_mod(index); } }
+            }
+            if root.start_debug && root.game_log != "": ScrollView {
+                height: 90px;
+                Text { text: root.game_log; color: #8d97a8; wrap: word-wrap; }
+            }
         }
     }
 }

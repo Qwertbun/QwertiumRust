@@ -15,6 +15,7 @@ use sysinfo::{MemoryRefreshKind, RefreshKind, System};
 use tracing_appender::non_blocking::WorkerGuard;
 
 mod auth;
+mod background;
 mod device;
 mod game;
 mod interface;
@@ -258,6 +259,7 @@ fn main() -> Result<(), slint::PlatformError> {
     let _log_guard = init_logging();
     tracing::info!("Application starting");
     let window = AppWindow::new()?;
+    let _background = background::attach(&window);
     crate::skin::reset(&window);
 
     interface::attach(&window);

@@ -77,6 +77,7 @@ export component AppWindow inherits Window {
     in property <string> selected-capacity: "—";
     in property <[ModCard]> mod-cards;
     in property <image> skin-preview;
+    in property <image> background-frame: @image-url("../assets/background.png");
     callback rotate-skin(float,float);
     in property <image> skin-head;
     in property <string> selected-online: "—";
@@ -141,7 +142,7 @@ export component AppWindow inherits Window {
         else if root.page == 1 && root.authenticated { root.page = 2; }
     }
     Timer { interval: 15s; running: (root.page == 2 || root.page == 3) && !root.servers_busy && !root.game_busy; triggered => { root.refresh-status(); } }
-    Image { source: @image-url("../assets/background.gif"); width: parent.width; height: parent.height; image-fit: cover; }
+    Image { source: root.background-frame; width: parent.width; height: parent.height; image-fit: cover; }
 
     Rectangle {
         x: 0px; y: 0px; height: 40px; background: #8080801a; backdrop-blur: 4px;

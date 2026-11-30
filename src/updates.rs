@@ -47,7 +47,7 @@ impl SignedSource {
             channel.starts_with("qwertium-")
                 && channel
                     .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-'),
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
             "Invalid release channel"
         );
         let client = reqwest::blocking::Client::builder()
@@ -162,7 +162,7 @@ pub fn start() -> Receiver<UpdateInfo> {
                     return;
                 }
                 Ok(None) => {}
-                Err(_) => tracing::warn!("Launcher update check or download failed"),
+                Err(error) => tracing::warn!("Launcher update check or download failed: {error}"),
             }
             thread::sleep(Duration::from_secs(4 * 3600));
         }

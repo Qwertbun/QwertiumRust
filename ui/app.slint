@@ -77,6 +77,7 @@ export component AppWindow inherits Window {
     in property <string> selected-capacity: "—";
     in property <[ModCard]> mod-cards;
     in property <image> skin-preview;
+    in property <string> launcher-version;
     in property <image> background-frame: @image-url("../assets/background.png");
     callback rotate-skin(float,float);
     in property <image> skin-head;
@@ -342,7 +343,7 @@ export component AppWindow inherits Window {
                 IconAction { width: 36px; height: 36px; icon-size: 32px; icon: @image-url("../assets/icons/discord.svg"); label: "Discord"; clicked => { root.open-link(1); } }
                 IconAction { width: 36px; height: 36px; icon-size: 32px; icon: @image-url("../assets/icons/website.svg"); label: @tr("Website"); clicked => { root.open-link(2); } }
             }
-            Action { height: 20px; text-size: 12; text-weight: 700; text: @tr("Launcher version: {}","0.1.0"); clicked => { root.dialog-title = @tr("Launcher update"); root.dialog-message = @tr("Update checks are unavailable in this development build."); root.dialog-action = 0; root.dialog-open = true; } }
+            Text { height: 20px; font-size: 12px; font-weight: 700; color: #fff; horizontal-alignment: center; text: @tr("Launcher version: {}",root.launcher-version); }
             AboutSlint { }
         }
     }

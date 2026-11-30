@@ -26,6 +26,7 @@ mod server_status;
 mod servers;
 mod skin;
 mod storage;
+mod updates;
 
 slint::include_modules!();
 
@@ -256,9 +257,12 @@ fn default_game_directory() -> Option<PathBuf> {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    velopack::VelopackApp::build().run();
     let _log_guard = init_logging();
+    let pending_update = updates::start();
     tracing::info!("Application starting");
     let window = AppWindow::new()?;
+    window.set_launcher_version(env!("CARGO_PKG_VERSION").into());
     let _background = background::attach(&window);
     crate::skin::reset(&window);
 
@@ -537,6 +541,7 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let result = window.run();
+    updates::apply_on_exit(pending_update);
     tracing::info!("Application stopped");
     result
 }

@@ -29,43 +29,8 @@ jobs:
         env:
           QWERTIUM_RELEASE_PRIVATE_KEY: ${{ secrets.QWERTIUM_RELEASE_PRIVATE_KEY }}
         run: python packaging/release.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-${{ matrix.runner }}
-          path: ${{ steps.release.outputs.directory }}
-          retention-days: 1
-          if-no-files-found: error
-
-  publish:
-    needs: build
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: release-*
-          path: target/release-upload
-          merge-multiple: false
       - name: Publish to launcher server
-        run: |
-          for directory in target/release-upload/release-*; do
-            node packaging/publish.mjs "$directory" https://owa.mine-souls.ru:1370
-          done
-  cleanup:
-    needs: [build, publish]
-    if: always()
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-    steps:
-      - name: Delete temporary Actions artifacts
+        shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '.artifacts[].id' |
-          while read -r artifact_id; do
-            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
-          done
+          RELEASE_DIRECTORY: ${{ steps.release.outputs.directory }}
+        run: node packaging/publish.mjs "$RELEASE_DIRECTORY" https://owa.mine-souls.ru:1370

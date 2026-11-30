@@ -1,10 +1,11 @@
 #![forbid(unsafe_code)]
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 use sha2::{Digest, Sha256};
 use tokio::sync::OnceCell;
 
 pub const VERSION: &str = "v6";
+#[cfg(any(windows, target_os = "linux"))]
 const LEGACY_HASH_PREFIX: &str = "v1";
 
 pub async fn fingerprint() -> Option<&'static str> {
@@ -20,7 +21,7 @@ pub async fn fingerprint() -> Option<&'static str> {
         .as_deref()
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn digest(values: [&str; 8]) -> Option<String> {
     let names = [
         "system_uuid",
@@ -154,8 +155,47 @@ async fn collect() -> Option<String> {
     ])
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 async fn collect() -> Option<String> {
-    // Other platforms need their own legacy-compatible field providers.
+    async fn read(path: &str) -> String {
+        tokio::fs::read_to_string(path)
+            .await
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    }
+    let (uuid, serial, board, bios, cpu, machine_id) = tokio::join!(
+        read("/sys/class/dmi/id/product_uuid"),
+        read("/sys/class/dmi/id/product_serial"),
+        read("/sys/class/dmi/id/board_serial"),
+        read("/sys/class/dmi/id/chassis_serial"),
+        read("/proc/cpuinfo"),
+        read("/etc/machine-id"),
+    );
+    let cpu_value = |key: &str| {
+        cpu.lines()
+            .find_map(|line| {
+                let (name, value) = line.split_once(':')?;
+                (name.trim() == key).then(|| value.trim().to_owned())
+            })
+            .unwrap_or_default()
+    };
+    let brand = cpu_value("model name");
+    let vendor = cpu_value("vendor_id");
+    let hardware_uuid = uuid.clone();
+    digest([
+        &uuid,
+        &serial,
+        &board,
+        &bios,
+        &brand,
+        &vendor,
+        &hardware_uuid,
+        &machine_id,
+    ])
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
+async fn collect() -> Option<String> {
     None
 }

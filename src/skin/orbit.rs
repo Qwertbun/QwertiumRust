@@ -2,7 +2,7 @@ use crate::AppWindow;
 use image::{GenericImageView, RgbaImage};
 use slint::{ComponentHandle, Rgba8Pixel, SharedPixelBuffer};
 use std::cell::Cell;
-use tiny_skia::{Pixmap, PixmapPaint, Transform};
+use tiny_skia::Pixmap;
 
 type Point = [f32; 3];
 struct Face {
@@ -188,30 +188,78 @@ impl Model {
                 depth * cp - y * sp,
             ]
         };
-        let mut visible = Vec::with_capacity(18);
+        let width = frame.width() as usize;
+        let mut depths = vec![f32::NEG_INFINITY; frame.pixels().len()];
+        let mut translucent = Vec::new();
         for face in &self.faces {
             let [a, b, c] = face.corners.map(project);
-            let (xx, xy, yx, yy) = (b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1]);
-            if xx * yy - xy * yx <= 0.001 {
+            let (ux, uy, vx, vy) = (b[0] - a[0], b[1] - a[1], c[0] - a[0], c[1] - a[1]);
+            let determinant = ux * vy - uy * vx;
+            if determinant <= 0.001 {
                 continue;
             }
-            let (w, h) = (face.texture.width() as f32, face.texture.height() as f32);
-            visible.push((
-                (b[2] + c[2]) * 0.5,
-                face,
-                Transform::from_row(xx / w, xy / w, yx / h, yy / h, a[0], a[1]),
-            ));
+            let bounds = |axis: usize, limit: u32| {
+                let fourth = b[axis] + c[axis] - a[axis];
+                (a[axis]
+                    .min(b[axis])
+                    .min(c[axis])
+                    .min(fourth)
+                    .floor()
+                    .max(0.) as usize)
+                    ..(a[axis]
+                        .max(b[axis])
+                        .max(c[axis])
+                        .max(fourth)
+                        .ceil()
+                        .min(limit as f32) as usize)
+            };
+            let columns = bounds(0, frame.width());
+            let tex_width = face.texture.width() as usize;
+            let tex_height = face.texture.height() as usize;
+            let texels = face.texture.pixels();
+            for y in bounds(1, frame.height()) {
+                let dy = y as f32 + 0.5 - a[1];
+                for x in columns.clone() {
+                    let dx = x as f32 + 0.5 - a[0];
+                    let u = (dx * vy - dy * vx) / determinant;
+                    let v = (dy * ux - dx * uy) / determinant;
+                    if !(0.0..1.0).contains(&u) || !(0.0..1.0).contains(&v) {
+                        continue;
+                    }
+                    let index = y * width + x;
+                    let z = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]);
+                    if z <= depths[index] {
+                        continue;
+                    }
+                    let pixel = texels[(v * tex_height as f32) as usize * tex_width
+                        + (u * tex_width as f32) as usize];
+                    match pixel.alpha() {
+                        0 => (),
+                        255 => {
+                            depths[index] = z;
+                            frame.pixels_mut()[index] = pixel;
+                        }
+                        _ => translucent.push((z, index, pixel)),
+                    }
+                }
+            }
         }
-        visible.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, face, transform) in visible {
-            frame.draw_pixmap(
-                0,
-                0,
-                face.texture.as_ref(),
-                &PixmapPaint::default(),
-                transform,
-                None,
-            );
+        // Composite partial coverage behind nearer glass, but never through solid texels.
+        translucent.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        for (z, index, src) in translucent {
+            if z <= depths[index] {
+                continue;
+            }
+            let dst = frame.pixels()[index];
+            let blend =
+                |s: u8, d: u8| s + ((d as u16 * (255 - src.alpha() as u16) + 127) / 255) as u8;
+            frame.pixels_mut()[index] = tiny_skia::PremultipliedColorU8::from_rgba(
+                blend(src.red(), dst.red()),
+                blend(src.green(), dst.green()),
+                blend(src.blue(), dst.blue()),
+                blend(src.alpha(), dst.alpha()),
+            )
+            .unwrap();
         }
         slint::Image::from_rgba8_premultiplied(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(
             frame.data(),

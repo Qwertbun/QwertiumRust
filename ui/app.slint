@@ -85,6 +85,7 @@ export component AppWindow inherits Window {
     in property <float> game-fraction: 0;
     in property <bool> cache-busy: false;
     in-out property <bool> dialog-open: false;
+    private property <bool> slint-about-open: false;
     in-out property <string> dialog-title;
     in-out property <string> dialog-message;
     in-out property <int> dialog-action: 0;
@@ -344,7 +345,7 @@ export component AppWindow inherits Window {
                 IconAction { width: 36px; height: 36px; icon-size: 32px; icon: @image-url("../assets/icons/website.svg"); label: @tr("Website"); clicked => { root.open-link(2); } }
             }
             Text { height: 20px; font-size: 12px; font-weight: 700; color: #fff; horizontal-alignment: center; text: @tr("Launcher version: {}",root.launcher-version); }
-            AboutSlint { }
+            Action { width: 120px; height: 30px; text: "Slint"; outlined: true; clicked => { root.slint-about-open = true; } }
         }
     }
 
@@ -359,6 +360,28 @@ export component AppWindow inherits Window {
                     if root.dialog-action != 0: Action { width: 98px; height: 42px; text: @tr("Cancel"); clicked => { root.dialog-open = false; root.dialog-action = 0; } }
                     Action { width: 98px; height: 42px; radius: 12px; text: @tr("OK"); primary: true; clicked => { root.dialog-open = false; if root.dialog-action == 1 { root.forget_session(root.pending-session); } else if root.dialog-action == 2 { root.clear-cache(); } root.dialog-action = 0; } }
                 }
+            }
+        }
+    }
+
+    if root.slint-about-open: Rectangle {
+        background: #00000099;
+        TouchArea { }
+        Rectangle {
+            x: (parent.width - self.width)/2;
+            y: (parent.height - self.height)/2;
+            width: 470px;
+            height: 390px;
+            border-radius: 10px;
+            background: #191919ee;
+            backdrop-blur: 10px;
+            border-width: 1px;
+            border-color: #ffffff26;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 10px;
+                AboutSlint { vertical-stretch: 1; }
+                Action { width: 110px; height: 36px; text: @tr("Close"); clicked => { root.slint-about-open = false; } }
             }
         }
     }

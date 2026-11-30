@@ -125,6 +125,15 @@ export component AppWindow inherits Window {
         : status_code == 9 ? @tr("Legacy settings imported; previous settings backed up")
         : status_code == 10 ? @tr("Could not import settings. Check the JSON file.") : "";
 
+    public function select-account(index: int) {
+        if root.remember_login {
+            root.restore_session(index);
+        } else {
+            root.login = root.session-cards[index].name;
+            root.password = "";
+            root.page = 0;
+        }
+    }
     public function back() {
         if root.page == 4 { root.page = root.previous-page; }
         else if root.page == 3 { root.page = 2; }
@@ -180,14 +189,14 @@ export component AppWindow inherits Window {
                 Rectangle { x: 0px; y: 0px; height: 98px; border-radius: 10px; background: session-area.has-hover ? #ffffff20 : #ffffff14; border-width: 1px; border-color: #ffffff26;
                     Text { x: 20px; y: 12px; width: parent.width - 235px; text: session.name; color: #fff; font-size: 24px; font-weight: 700; }
                     Text { x: 20px; y: 54px; width: parent.width - 235px; text: @tr("Last used: {}",session.last_used); color: #999; font-size: 20px; font-italic: true; overflow: elide; }
-                    session-area := TouchArea { width: parent.width - 220px; enabled: !root.servers_busy; mouse-cursor: pointer; clicked => { root.restore_session(index); } }
-                    Action { x: parent.width - 206px; y: 30px; width: 194px; height: 37px; radius: 17px; primary: true; text: "×"; enabled: !root.servers_busy; clicked => { root.pending-session = index; root.dialog-title = @tr("Forget saved login?"); root.dialog-message = @tr("The password will be removed from the system vault. You can sign in again."); root.dialog-action = 1; root.dialog-open = true; } }
+                    session-area := TouchArea { width: parent.width - 220px; enabled: !root.servers_busy; mouse-cursor: pointer; clicked => { root.select-account(index); } }
+                    Action { x: parent.width - 206px; y: 30px; width: 194px; height: 37px; radius: 17px; primary: true; text-size: 28; text-weight: 700; label: @tr("Forget saved login?"); text: "×"; enabled: !root.servers_busy; clicked => { root.pending-session = index; root.dialog-title = @tr("Forget saved login?"); root.dialog-message = @tr("The password will be removed from the system vault. You can sign in again."); root.dialog-action = 1; root.dialog-open = true; } }
                 }
             }
         }
         if root.saved_logins.length == 0: Text { y: 135px; width: parent.width; text: @tr("No saved accounts"); color: #ccc; horizontal-alignment: center; }
         Rectangle { x: 20px; y: 301px; width: parent.width - 40px; height: 1px; background: #ffffff1a; }
-        Action { x: (parent.width - 200px)/2; y: 332px; width: 200px; height: 37px; radius: 17px; text: "+"; label: @tr("Add account"); primary: true; enabled: !root.servers_busy && root.saved_logins.length < 4; clicked => { root.login = ""; root.password = ""; root.page = 0; } }
+        Action { x: (parent.width - 200px)/2; y: 332px; width: 200px; height: 37px; radius: 17px; text-size: 28; text-weight: 700; text: "+"; label: @tr("Add account"); primary: true; enabled: !root.servers_busy && root.saved_logins.length < 4; clicked => { root.login = ""; root.password = ""; root.page = 0; } }
         if root.servers_busy: Text { y: 393px; width: parent.width; text: @tr("Signing in…"); color: #c4c4c4; horizontal-alignment: center; }
         if root.request-message != "" && !root.servers_busy: Text { x: 20px; y: 421px; width: parent.width - 40px; text: root.request-message; color: #ffaf8b; horizontal-alignment: center; }
     }

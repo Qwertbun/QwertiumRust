@@ -56,6 +56,21 @@ impl Client {
         self.socket = None;
     }
 
+    /// Service control frames while the UI is idle, without issuing extra RPCs.
+    pub async fn keep_alive(&mut self) -> Result<(), Failure> {
+        let Some(socket) = self.socket.as_mut() else {
+            return std::future::pending().await;
+        };
+        while let Some(message) = socket.next().await {
+            match message.map_err(|_| Failure::Connection)? {
+                Message::Ping(_) => socket.flush().await.map_err(|_| Failure::Connection)?,
+                Message::Close(_) => return Err(Failure::Connection),
+                _ => {}
+            }
+        }
+        Err(Failure::Connection)
+    }
+
     pub async fn request<T: DeserializeOwned>(
         &mut self,
         method: &str,

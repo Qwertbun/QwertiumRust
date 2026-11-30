@@ -7,6 +7,7 @@ use unicode_normalization::UnicodeNormalization;
 #[derive(Clone)]
 pub struct Mod {
     pub name: String,
+    pub description: String,
     pub file: String,
     pub enabled: bool,
 }
@@ -15,6 +16,7 @@ pub struct Mod {
 struct Config {
     id: String,
     name: Option<String>,
+    description: Option<String>,
     file_name: Option<String>,
     #[serde(default)]
     client_side: bool,
@@ -105,6 +107,7 @@ pub async fn list(http: &Http, root: &Path, client: &str) -> Result<Vec<Mod>> {
             let file = file.strip_suffix(".disable").unwrap_or(file).to_owned();
             let enabled = available.contains(&file);
             result.push(Mod {
+                description: config.description.unwrap_or_default(),
                 name: config.name.unwrap_or(config.id),
                 file,
                 enabled,

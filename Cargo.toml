@@ -20,7 +20,7 @@ directories = "=6.0.0"
 rfd = "=0.15.4"
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.145"
-slint = "=1.19.0"
+slint = { version = "=1.19.0", features = ["unstable-winit-030"] }
 sysinfo = { version = "=0.40.4", default-features = false, features = ["system"] }
 tracing = "=0.1.44"
 tracing-appender = "=0.2.5"
@@ -34,6 +34,10 @@ md-5 = "=0.11.0"
 unicode-normalization = "=0.1.26"
 tempfile = "=3.27.0"
 notify = "=9.0.0"
+image = { version = "=0.25.10", default-features = false, features = ["png", "gif"] }
+craftping = { version = "=0.8.0", default-features = false, features = ["async-tokio"] }
+open = { version = "=5.4.5", features = ["shellexecute-on-windows"] }
+time = { version = "=0.3.55", features = ["formatting", "local-offset"] }
 
 [build-dependencies]
 slint-build = "=1.19.0"

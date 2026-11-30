@@ -7,6 +7,8 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 pub struct Credentials {
     pub login: String,
     pub password: String,
+    #[serde(default)]
+    pub last_used: Option<i64>,
 }
 
 impl Credentials {
@@ -50,6 +52,7 @@ impl Credentials {
         Some(Self {
             login: login.strip_prefix('_').unwrap_or(&login).to_owned(),
             password,
+            last_used: None,
         })
     }
 }
@@ -63,6 +66,10 @@ pub struct Session {
     pub access_token: String,
     #[serde(default)]
     pub refresh_token: String,
+    #[serde(default)]
+    pub skin_url: Option<String>,
+    #[serde(default, rename = "isAlex")]
+    pub slim: bool,
 }
 
 impl Session {
@@ -99,8 +106,22 @@ impl SavedLogins {
         if logins.len() >= 4 {
             return Err(());
         }
-        logins.insert(0, credentials.clone());
+        let mut credentials = credentials.clone();
+        credentials.last_used = Some(time::OffsetDateTime::now_utc().unix_timestamp());
+        logins.insert(0, credentials);
         self.write(logins)
+    }
+
+    pub fn touch(&mut self, login: &str) -> Result<(), ()> {
+        let mut logins = self.logins.clone();
+        if let Some(saved) = logins
+            .iter_mut()
+            .find(|c| c.login.eq_ignore_ascii_case(login))
+        {
+            saved.last_used = Some(time::OffsetDateTime::now_utc().unix_timestamp());
+            self.write(logins)?;
+        }
+        Ok(())
     }
 
     pub fn forget(&mut self, index: usize) -> Result<(), ()> {

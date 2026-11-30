@@ -84,6 +84,7 @@ impl Progress {
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(w) = weak.upgrade() {
                 w.set_game_phase(code);
+                w.set_game_fraction(0.0);
             }
         });
     }
@@ -115,9 +116,16 @@ impl Progress {
             self.transferred.load(Ordering::Relaxed) / (1024 * 1024)
         );
         let weak = self.weak.clone();
+        let total = self.total.load(Ordering::Relaxed);
+        let fraction = if total > 0 {
+            (self.done.load(Ordering::Relaxed) as f32 / total as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(w) = weak.upgrade() {
                 w.set_game_progress(text.into());
+                w.set_game_fraction(fraction);
             }
         });
     }

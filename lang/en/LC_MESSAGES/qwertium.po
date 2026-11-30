@@ -3,11 +3,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: en\n"
 
+
 msgid "Game location"
 msgstr "Game location"
 
 msgid "Game memory: {} MB"
-msgstr "Game memory: {} MB"
+msgstr "Allocated RAM: {}MB"
 
 msgid "Automatic server login"
 msgstr "Automatic server login"
@@ -103,7 +104,7 @@ msgid "Password"
 msgstr "Password"
 
 msgid "Remember login and password in system vault"
-msgstr "Remember login and password in system vault"
+msgstr "Remember passwords for quick switching"
 
 msgid "Sign in"
 msgstr "Sign in"
@@ -163,13 +164,13 @@ msgid "Use existing legacy game directory"
 msgstr "Use existing legacy game directory"
 
 msgid "Fullscreen game"
-msgstr "Fullscreen game"
+msgstr "Launch game in fullscreen"
 
 msgid "Game debug mode"
-msgstr "Game debug mode"
+msgstr "Launch game in debug mode"
 
 msgid "Turbo mode"
-msgstr "Turbo mode"
+msgstr "Turbo startup mode"
 
 msgid "Imports game preferences. The existing game directory is optional; sessions are not imported."
 msgstr "Imports game preferences. The existing game directory is optional; sessions are not imported."
@@ -215,3 +216,138 @@ msgstr "Could not launch game"
 
 msgid "Game operation stopped"
 msgstr "Game operation stopped"
+
+msgid "Back"
+msgstr "Back"
+
+msgid "Accounts"
+msgstr "Switch account"
+
+msgid "Minimize"
+msgstr "Minimize"
+
+msgid "Close"
+msgstr "Close"
+
+msgid "Enter your login and password,\nto continue"
+msgstr "Enter login and password\nto continue"
+
+msgid "Nickname"
+msgstr "Login"
+
+msgid "Choose an account"
+msgstr "🎮 Choose an account"
+
+msgid "Forget saved login?"
+msgstr "Forget saved login?"
+
+msgid "The password will be removed from the system vault. You can sign in again."
+msgstr "The password will be removed from the system vault. You can sign in again."
+
+msgid "No saved accounts"
+msgstr "No saved accounts"
+
+msgid "Add account"
+msgstr "➕ Add account"
+
+msgid "Saved accounts: {} / 4"
+msgstr "Saved accounts: {} / 4"
+
+msgid "Players\nonline"
+msgstr "Players\nonline"
+
+msgid "Loading…"
+msgstr "Loading..."
+
+msgid "No optional client mods installed"
+msgstr "Client mods not found"
+
+msgid "Stop game"
+msgstr "Stop game"
+
+msgid "General"
+msgstr "General"
+
+msgid "About"
+msgstr "About launcher"
+
+msgid "Language"
+msgstr "Interface language"
+
+msgid "Automatically tunes memory and Forge workers and disables FFmpeg initialization."
+msgstr "Automatically tunes memory and Forge workers and disables FFmpeg initialization."
+
+msgid "Launcher cache"
+msgstr "Launcher cache"
+
+msgid "Game data will be downloaded again. Existing files are kept in backup."
+msgstr "Game data will be downloaded again. Existing files are kept in backup."
+
+msgid "Clearing cache…"
+msgstr "Clearing..."
+
+msgid "Clear cache"
+msgstr "Clear cache"
+
+msgid "Clear launcher cache?"
+msgstr "Clear launcher cache?"
+
+msgid "Game files will be moved to backup. Settings and saved accounts will be kept."
+msgstr "Game files will be moved to backup. Settings and saved accounts will be kept."
+
+msgid "Website"
+msgstr "Open official website"
+
+msgid "Launcher version: {}"
+msgstr "Launcher version: {}"
+
+msgid "Launcher update"
+msgstr "Launcher update"
+
+msgid "Update checks are unavailable in this development build."
+msgstr "Update checks are unavailable in this development build."
+
+msgid "Error"
+msgstr "Error"
+
+msgid "Could not open game directory"
+msgstr "Could not open game directory"
+
+msgid "Could not open link"
+msgstr "Could not open link"
+
+msgid "Game data moved to backup. Settings and saved accounts were kept."
+msgstr "Game data moved to backup. Settings and saved accounts were kept."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Launcher settings"
+msgstr "Launcher settings"
+
+msgid "Last used: {}"
+msgstr "🕒 Last used: {}"
+
+msgid "of {}"
+msgstr "of {}"
+
+msgid "Enabled"
+msgstr "Enabled"
+
+msgid "Disabled"
+msgstr "Disabled"
+
+msgid "Game memory"
+msgstr "Game memory"
+
+msgid "{}G"
+msgstr "{}G"
+
+msgid "Success"
+msgstr "Success"
+
+msgid "Switched to account {}"
+msgstr "🎮 Switched to account {}"
+
+msgid "Enable only if you understand the security risks."
+msgstr "Enable only if you understand the security risks"

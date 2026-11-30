@@ -15,16 +15,21 @@ use tracing_appender::non_blocking::WorkerGuard;
 mod auth;
 mod device;
 mod game;
+mod interface;
 mod legacy;
 pub mod profile;
 mod rpc;
+mod server_status;
 mod servers;
+mod skin;
 mod storage;
 
 slint::include_modules!();
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct Settings {
+    #[serde(default)]
+    remember_login: bool,
     #[serde(default)]
     full_screen: bool,
     #[serde(default)]
@@ -41,6 +46,7 @@ struct Settings {
 }
 
 enum SettingsUpdate {
+    RememberLogin(bool),
     Memory(u32),
     AutoConnect(bool),
     Language(String),
@@ -70,6 +76,7 @@ const STATUS_LANGUAGE_UNAVAILABLE: i32 = 8;
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            remember_login: false,
             full_screen: false,
             start_debug: false,
             turbo_mode: false,
@@ -249,12 +256,16 @@ fn main() -> Result<(), slint::PlatformError> {
     let _log_guard = init_logging();
     tracing::info!("Application starting");
     let window = AppWindow::new()?;
+    window.set_skin_preview(skin::default_preview());
+    window.set_skin_head(skin::default_head());
+    interface::attach(&window);
     let _servers = servers::attach(&window);
     let settings = Arc::new(Mutex::new(Settings::load()));
     if let Ok(current) = settings.lock() {
         window.set_game_full_screen(current.full_screen);
         window.set_start_debug(current.start_debug);
         window.set_turbo_mode(current.turbo_mode);
+        window.set_remember_login(current.remember_login);
     }
     let initial_language = settings
         .lock()
@@ -361,6 +372,7 @@ fn main() -> Result<(), slint::PlatformError> {
             let (status_code, status_detail, failed) = match settings_for_memory_worker.lock() {
                 Ok(mut current) => {
                     match update {
+                        SettingsUpdate::RememberLogin(value) => current.remember_login = value,
                         SettingsUpdate::Memory(memory) => current.memory = memory,
                         SettingsUpdate::AutoConnect(enabled) => current.auto_connect = enabled,
                         SettingsUpdate::Language(language) => current.language = language,
@@ -433,6 +445,10 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     let settings_tx_for_memory = settings_tx.clone();
+    let tx = settings_tx.clone();
+    window.on_remember_login_changed(move |value| {
+        let _ = tx.send(SettingsUpdate::RememberLogin(value));
+    });
     window.on_memory_changed(move |value| {
         let memory = (value as u32).clamp(1024, max_memory);
         let _ = settings_tx_for_memory.send(SettingsUpdate::Memory(memory));

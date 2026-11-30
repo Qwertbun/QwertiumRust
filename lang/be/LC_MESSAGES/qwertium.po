@@ -3,11 +3,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: be\n"
 
+
 msgid "Game location"
 msgstr "Размяшчэнне гульні"
 
 msgid "Game memory: {} MB"
-msgstr "Вылучана аператыўнай памяці: {} МБ"
+msgstr "Выделено оперативной памяти: {}MB"
 
 msgid "Automatic server login"
 msgstr "Аўтаматычны ўваход на сервер"
@@ -19,7 +20,7 @@ msgid "Choose where launcher files and game data will be stored."
 msgstr "Абярыце месца для файлаў лаунчара і гульнявых даных."
 
 msgid "Change directory"
-msgstr "Змяніць папку"
+msgstr "Змяніць дырэкторыю"
 
 msgid "Game storage ready"
 msgstr "Гульнявое сховішча гатова"
@@ -52,7 +53,7 @@ msgid "Refresh servers"
 msgstr "Абнавіць серверы"
 
 msgid "Cancel"
-msgstr "Адмяніць"
+msgstr "Скасаваць"
 
 msgid "Loading servers…"
 msgstr "Загрузка сервераў…"
@@ -94,19 +95,19 @@ msgid "Account"
 msgstr "Account"
 
 msgid "Settings"
-msgstr "Settings"
+msgstr "Налады"
 
 msgid "Login"
 msgstr "Login"
 
 msgid "Password"
-msgstr "Password"
+msgstr "Пароль"
 
 msgid "Remember login and password in system vault"
-msgstr "Remember login and password in system vault"
+msgstr "Запамінаць паролі для хуткага пераключэння"
 
 msgid "Sign in"
-msgstr "Sign in"
+msgstr "Увайсці"
 
 msgid "Use saved login"
 msgstr "Use saved login"
@@ -163,25 +164,25 @@ msgid "Use existing legacy game directory"
 msgstr "Use existing legacy game directory"
 
 msgid "Fullscreen game"
-msgstr "Fullscreen game"
+msgstr "Запуск гульні на ўвесь экран"
 
 msgid "Game debug mode"
-msgstr "Game debug mode"
+msgstr "Запуск гульні ў debug рэжыме"
 
 msgid "Turbo mode"
-msgstr "Turbo mode"
+msgstr "Турбо-режим запуска"
 
 msgid "Imports game preferences. The existing game directory is optional; sessions are not imported."
 msgstr "Imports game preferences. The existing game directory is optional; sessions are not imported."
 
 msgid "Play"
-msgstr "Play"
+msgstr "Гуляць"
 
 msgid "Stop game / cancel download"
 msgstr "Stop game / cancel download"
 
 msgid "Client mods"
-msgstr "Client mods"
+msgstr "Кліенцкія моды"
 
 msgid "Checking update plan…"
 msgstr "Checking update plan…"
@@ -215,3 +216,138 @@ msgstr "Could not launch game"
 
 msgid "Game operation stopped"
 msgstr "Game operation stopped"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Accounts"
+msgstr "Пераключыць акаўнт"
+
+msgid "Minimize"
+msgstr "Згарнуць"
+
+msgid "Close"
+msgstr "Закрыць"
+
+msgid "Enter your login and password,\nto continue"
+msgstr "Введите логин и пароль,\nчтобы продолжить"
+
+msgid "Nickname"
+msgstr "Никнейм"
+
+msgid "Choose an account"
+msgstr "🎮 Выберыце акаўнт"
+
+msgid "Forget saved login?"
+msgstr "Forget saved login?"
+
+msgid "The password will be removed from the system vault. You can sign in again."
+msgstr "The password will be removed from the system vault. You can sign in again."
+
+msgid "No saved accounts"
+msgstr "No saved accounts"
+
+msgid "Add account"
+msgstr "➕ Дадаць акаўнт"
+
+msgid "Saved accounts: {} / 4"
+msgstr "Saved accounts: {} / 4"
+
+msgid "Players\nonline"
+msgstr "Гульцоў\nанлайн"
+
+msgid "Loading…"
+msgstr "Загрузка..."
+
+msgid "No optional client mods installed"
+msgstr "Кліенцкія моды не знойдзены"
+
+msgid "Stop game"
+msgstr "Stop game"
+
+msgid "General"
+msgstr "Асноўнае"
+
+msgid "About"
+msgstr "Пра лаунчар"
+
+msgid "Language"
+msgstr "Мова інтэрфейсу"
+
+msgid "Automatically tunes memory and Forge workers and disables FFmpeg initialization."
+msgstr "Automatically tunes memory and Forge workers and disables FFmpeg initialization."
+
+msgid "Launcher cache"
+msgstr "Кэш лаунчара"
+
+msgid "Game data will be downloaded again. Existing files are kept in backup."
+msgstr "Game data will be downloaded again. Existing files are kept in backup."
+
+msgid "Clearing cache…"
+msgstr "Ачыстка..."
+
+msgid "Clear cache"
+msgstr "Ачысціць кэш"
+
+msgid "Clear launcher cache?"
+msgstr "Clear launcher cache?"
+
+msgid "Game files will be moved to backup. Settings and saved accounts will be kept."
+msgstr "Game files will be moved to backup. Settings and saved accounts will be kept."
+
+msgid "Website"
+msgstr "Перайсці на афіцыйны сайт"
+
+msgid "Launcher version: {}"
+msgstr "Версия лаунчера: {}"
+
+msgid "Launcher update"
+msgstr "Обновление лаунчера"
+
+msgid "Update checks are unavailable in this development build."
+msgstr "Update checks are unavailable in this development build."
+
+msgid "Error"
+msgstr "Памылка"
+
+msgid "Could not open game directory"
+msgstr "Could not open game directory"
+
+msgid "Could not open link"
+msgstr "Could not open link"
+
+msgid "Game data moved to backup. Settings and saved accounts were kept."
+msgstr "Game data moved to backup. Settings and saved accounts were kept."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Launcher settings"
+msgstr "Налады лаунчара"
+
+msgid "Last used: {}"
+msgstr "🕒 Последнее использование: {}"
+
+msgid "of {}"
+msgstr "of {}"
+
+msgid "Enabled"
+msgstr "Уключаны"
+
+msgid "Disabled"
+msgstr "Адключаны"
+
+msgid "Game memory"
+msgstr "Game memory"
+
+msgid "{}G"
+msgstr "{}G"
+
+msgid "Success"
+msgstr "Поспех"
+
+msgid "Switched to account {}"
+msgstr "🎮 Переключено на аккаунт {}"
+
+msgid "Enable only if you understand the security risks."
+msgstr "Уключайце толькі калі разумееце рызыкі бяспекі"

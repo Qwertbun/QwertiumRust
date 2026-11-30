@@ -3,11 +3,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: ru\n"
 
+
 msgid "Game location"
 msgstr "Расположение игры"
 
 msgid "Game memory: {} MB"
-msgstr "Выделено оперативной памяти: {} МБ"
+msgstr "Выделено оперативной памяти: {}MB"
 
 msgid "Automatic server login"
 msgstr "Автоматический вход на сервер"
@@ -19,7 +20,7 @@ msgid "Choose where launcher files and game data will be stored."
 msgstr "Выберите, где хранить файлы лаунчера и игровые данные."
 
 msgid "Change directory"
-msgstr "Сменить папку"
+msgstr "Смена директории"
 
 msgid "Game storage ready"
 msgstr "Игровое хранилище готово"
@@ -103,7 +104,7 @@ msgid "Password"
 msgstr "Пароль"
 
 msgid "Remember login and password in system vault"
-msgstr "Сохранить логин и пароль в системном хранилище"
+msgstr "Запоминать пароли для быстрого переключения"
 
 msgid "Sign in"
 msgstr "Войти"
@@ -163,13 +164,13 @@ msgid "Use existing legacy game directory"
 msgstr "Подключить существующую папку игры из старого конфига"
 
 msgid "Fullscreen game"
-msgstr "Полноэкранная игра"
+msgstr "Запуск игры во весь экран"
 
 msgid "Game debug mode"
-msgstr "Отладочный режим игры"
+msgstr "Запуск игры в дебаг режиме"
 
 msgid "Turbo mode"
-msgstr "Турбо-режим"
+msgstr "Турбо-режим запуска"
 
 msgid "Imports game preferences. The existing game directory is optional; sessions are not imported."
 msgstr "Импортируются игровые настройки. Папка игры подключается по флажку; сессии не импортируются."
@@ -215,3 +216,138 @@ msgstr "Ошибка запуска игры"
 
 msgid "Game operation stopped"
 msgstr "Операция остановлена"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Accounts"
+msgstr "Переключить аккаунт"
+
+msgid "Minimize"
+msgstr "Свернуть"
+
+msgid "Close"
+msgstr "Закрыть"
+
+msgid "Enter your login and password,\nto continue"
+msgstr "Введите логин и пароль,\nчтобы продолжить"
+
+msgid "Nickname"
+msgstr "Никнейм"
+
+msgid "Choose an account"
+msgstr "🎮 Выберите аккаунт"
+
+msgid "Forget saved login?"
+msgstr "Удалить сохранённый вход?"
+
+msgid "The password will be removed from the system vault. You can sign in again."
+msgstr "Пароль будет удалён из системного хранилища. Вы сможете войти снова."
+
+msgid "No saved accounts"
+msgstr "Нет сохранённых аккаунтов"
+
+msgid "Add account"
+msgstr "➕ Добавить аккаунт"
+
+msgid "Saved accounts: {} / 4"
+msgstr "Сохранённые аккаунты: {} / 4"
+
+msgid "Players\nonline"
+msgstr "Игроков\nонлайн"
+
+msgid "Loading…"
+msgstr "Загрузка..."
+
+msgid "No optional client mods installed"
+msgstr "Клиентские моды не найдены"
+
+msgid "Stop game"
+msgstr "Остановить игру"
+
+msgid "General"
+msgstr "Основное"
+
+msgid "About"
+msgstr "О лаунчере"
+
+msgid "Language"
+msgstr "Язык интерфейса"
+
+msgid "Automatically tunes memory and Forge workers and disables FFmpeg initialization."
+msgstr "Лаунчер автоматически подбирает память и потоки Forge и отключает инициализацию FFmpeg."
+
+msgid "Launcher cache"
+msgstr "Кеш лаунчера"
+
+msgid "Game data will be downloaded again. Existing files are kept in backup."
+msgstr "Игровые данные будут загружены заново. Существующие файлы сохранятся в backup."
+
+msgid "Clearing cache…"
+msgstr "Очистка..."
+
+msgid "Clear cache"
+msgstr "Очистить кеш"
+
+msgid "Clear launcher cache?"
+msgstr "Очистить кеш лаунчера?"
+
+msgid "Game files will be moved to backup. Settings and saved accounts will be kept."
+msgstr "Игровые файлы будут перенесены в backup. Настройки и сохранённые аккаунты останутся."
+
+msgid "Website"
+msgstr "Перейти на официальный сайт"
+
+msgid "Launcher version: {}"
+msgstr "Версия лаунчера: {}"
+
+msgid "Launcher update"
+msgstr "Обновление лаунчера"
+
+msgid "Update checks are unavailable in this development build."
+msgstr "В этой сборке для разработки проверка обновлений недоступна."
+
+msgid "Error"
+msgstr "Ошибка"
+
+msgid "Could not open game directory"
+msgstr "Не удалось открыть папку игры"
+
+msgid "Could not open link"
+msgstr "Не удалось открыть ссылку"
+
+msgid "Game data moved to backup. Settings and saved accounts were kept."
+msgstr "Игровые данные перенесены в backup. Настройки и сохранённые аккаунты сохранены."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Launcher settings"
+msgstr "Настройки лаунчера"
+
+msgid "Last used: {}"
+msgstr "🕒 Последнее использование: {}"
+
+msgid "of {}"
+msgstr "из {}"
+
+msgid "Enabled"
+msgstr "Включен"
+
+msgid "Disabled"
+msgstr "Отключен"
+
+msgid "Game memory"
+msgstr "Память игры"
+
+msgid "{}G"
+msgstr "{}G"
+
+msgid "Success"
+msgstr "Успех"
+
+msgid "Switched to account {}"
+msgstr "🎮 Переключено на аккаунт {}"
+
+msgid "Enable only if you understand the security risks."
+msgstr "Включайте только если понимаете риски безопасности"

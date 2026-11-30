@@ -6,6 +6,7 @@ export global Theme {
 
 export component Action inherits Rectangle {
     in property <string> text;
+    out property <bool> hovered: area.has-hover;
     in property <string> label: text;
     in property <bool> align-left: false;
     in property <bool> primary: false;
@@ -95,8 +96,8 @@ export component Toggle inherits Rectangle {
     accessible-label: text;
     accessible-checked: checked;
     accessible-action-default => { if root.enabled { root.checked = !root.checked; root.toggled(root.checked); } }
-    Rectangle { x: 0px; y: (parent.height - 14px)/2; width: 36px; height: 14px; border-radius: 7px; background: root.checked ? root.active-color : #ffffff40;
-        Rectangle { x: root.checked ? 18px : -1px; y: -3px; width: 20px; height: 20px; border-radius: 10px; background: #fff; animate x { duration: 150ms; } }
+    Rectangle { x: 2px; y: (parent.height - 14px)/2; width: 36px; height: 14px; border-radius: 7px; background: root.checked ? root.active-color : #ffffff40;
+        Rectangle { x: root.checked ? 17px : -1px; y: -3px; width: 20px; height: 20px; border-radius: 10px; background: #fff; animate x { duration: 150ms; } }
     }
     Text { x: 48px; width: parent.width - 48px; text: root.text; color: Theme.text; font-size: 14px; vertical-alignment: center; wrap: word-wrap; }
     focus := FocusScope { enabled: root.enabled; key-pressed(event) => { if event.text == " " { root.checked = !root.checked; root.toggled(root.checked); return accept; } return reject; } }

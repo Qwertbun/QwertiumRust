@@ -13,6 +13,15 @@ pub fn error(window: &AppWindow, title: &str, message: &str) {
 
 pub fn attach(window: &AppWindow) {
     use slint::winit_030::WinitWindowAccessor;
+    window.on_compact_path(|path| {
+        let chars: Vec<_> = path.chars().collect();
+        if chars.len() <= 44 {
+            return path;
+        }
+        let prefix: String = chars[..14].iter().collect();
+        let suffix: String = chars[chars.len() - 26..].iter().collect();
+        format!("{prefix}…{suffix}").into()
+    });
     let weak = window.as_weak();
     window.on_drag_window(move || {
         if let Some(w) = weak.upgrade() {

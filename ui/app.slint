@@ -22,6 +22,7 @@ export component AppWindow inherits Window {
     in-out property <int> memory_limit: 4096;
     in-out property <bool> auto_connect: false;
     in-out property <int> language_index: 0;
+    pure callback compact-path(string) -> string;
     callback choose_game_directory();
     callback memory_changed(int);
     callback auto_connect_changed(bool);
@@ -136,20 +137,18 @@ export component AppWindow inherits Window {
     Rectangle {
         x: 0px; y: 0px; height: 40px; background: #8080801a; backdrop-blur: 4px;
         TouchArea { x: 0px; y: 0px; width: parent.width - 80px; pointer-event(event) => { if event.kind == PointerEventKind.down { root.drag-window(); } } }
-        HorizontalLayout { padding-left: 8px; padding-right: 8px; spacing: 4px;
+        HorizontalLayout { y: 5px; height: 30px; padding-left: 8px; padding-right: 8px; spacing: 4px;
             if root.page == 3 || root.page == 4 || (root.page <= 1 && root.authenticated) || (root.page == 0 && root.saved_logins.length > 0): IconAction {
                 icon: @image-url("../assets/icons/back.svg"); label: @tr("Back"); enabled: !root.servers_busy && !root.cache-busy; clicked => { root.back(); }
             }
-            if root.authenticated && root.page == 2: IconAction { icon: @image-url("../assets/icons/accounts.svg"); label: @tr("Accounts"); enabled: !root.servers_busy; clicked => { root.page = 1; root.password = ""; } }
             if root.authenticated && root.page == 2: IconAction { icon: @image-url("../assets/icons/logout.svg"); label: @tr("Sign out"); enabled: !root.servers_busy; clicked => { root.sign_out(); } }
             Text { text: root.page == 4 ? @tr("Launcher settings") : "MSRP Launcher"; color: #fff; vertical-alignment: center; }
             Rectangle { horizontal-stretch: 1; }
-            if root.authenticated: HorizontalLayout { spacing: 5px; padding-right: 18px;
-                Image { width: 25px; height: 25px; source: root.skin-head; image-fit: contain; image-rendering: pixelated; }
+            if root.authenticated: HorizontalLayout { horizontal-stretch: 0; max-width: self.preferred-width; spacing: 5px; padding-right: 18px;
+                Rectangle { width: 25px; height: 30px; background: transparent; Image { y: 2.5px; width: 25px; height: 25px; source: root.skin-head; image-fit: contain; image-rendering: pixelated; } }
                 Text { text: root.username; color: #fff; vertical-alignment: center; }
             }
-            if root.page != 4 && root.authenticated: IconAction { icon: @image-url("../assets/icons/settings.svg"); label: @tr("Settings"); enabled: !root.servers_busy && !root.import_busy; clicked => { root.previous-page = root.page; root.page = 4; } }
-            if root.saved_logins.length > 0 && root.authenticated: IconAction { icon: @image-url("../assets/icons/sessions.svg"); label: @tr("Accounts"); enabled: !root.servers_busy; clicked => { root.page = 1; root.password = ""; } }
+            if root.page != 4 && (root.authenticated || root.page == 1): IconAction { icon: @image-url("../assets/icons/settings.svg"); label: @tr("Settings"); enabled: !root.servers_busy && !root.import_busy; clicked => { root.previous-page = root.page; root.page = 4; } }
             IconAction { icon: @image-url("../assets/icons/hide.svg"); label: @tr("Minimize"); clicked => { root.minimize-window(); } }
             IconAction { icon: @image-url("../assets/icons/close.svg"); label: @tr("Close"); danger: true; enabled: !root.cache-busy; clicked => { root.close-window(); } }
         }
@@ -161,8 +160,8 @@ export component AppWindow inherits Window {
         Image { x: (parent.width - 100px)/2; y: 30px; width: 100px; height: 100px; source: @image-url("../assets/logo.png"); image-fit: contain; }
         Text { y: 148px; width: parent.width; height: 36px; text: "MSRP Launcher"; color: #fff; font-size: 24px; horizontal-alignment: center; }
         Text { x: 20px; y: 199px; width: parent.width - 40px; height: 45px; text: @tr("Enter your login and password,\nto continue"); color: #fff; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
-        Entry { x: (parent.width - self.width)/2; y: 274px; text <=> root.login; placeholder: @tr("Nickname"); enabled: !root.servers_busy; accepted => { root.sign_in(); } }
-        Entry { x: (parent.width - self.width)/2; y: 324px; text <=> root.password; password: true; placeholder: @tr("Password"); enabled: !root.servers_busy; accepted => { root.sign_in(); } }
+        Entry { x: (parent.width - self.width)/2; y: 266px; text <=> root.login; placeholder: @tr("Nickname"); enabled: !root.servers_busy; accepted => { root.sign_in(); } }
+        Entry { x: (parent.width - self.width)/2; y: 312px; text <=> root.password; password: true; placeholder: @tr("Password"); enabled: !root.servers_busy; accepted => { root.sign_in(); } }
         Toggle { x: 200px; y: 361px; width: 420px; height: 24px; text: @tr("Remember login and password in system vault"); checked <=> root.remember_login; enabled: !root.servers_busy; toggled(value) => { root.remember-login-changed(value); } }
         Action { x: (parent.width - self.width)/2; y: 394px; width: 194px; height: 37px; radius: 17px; text-size: 16; text: root.servers_busy ? @tr("Signing in…") : @tr("Sign in"); primary: true; enabled: !root.servers_busy; clicked => { root.sign_in(); } }
         if root.request-message != "": Text { x: 16px; y: 249px; width: parent.width - 32px; text: root.request-message; color: #ffaf8b; horizontal-alignment: center; font-size: 12px; }
@@ -172,7 +171,6 @@ export component AppWindow inherits Window {
         x: (parent.width - self.width)/2; y: 70px; width: 800px; height: 450px; border-radius: 12px;
         background: #0000004d; backdrop-blur: 10px;
         HorizontalLayout { x: 220px; y: 14px; width: 360px; height: 30px; spacing: 6px;
-            IconAction { icon: @image-url("../assets/icons/settings.svg"); label: @tr("Settings"); clicked => { root.previous-page = 1; root.page = 4; } }
             Text { text: @tr("Choose an account"); font-size: 20px; font-weight: 600; color: #fff; horizontal-alignment: center; vertical-alignment: center; }
         }
         Rectangle { x: 20px; y: 56px; width: parent.width - 40px; height: 1px; background: #ffffff1a; }
@@ -236,7 +234,6 @@ export component AppWindow inherits Window {
         Rectangle { x: parent.width - 90px; y: 45px; width: 1px; height: 65px; background: #e8e9f3; }
         Text { x: parent.width - 77px; y: 42px; width: 70px; height: 60px; text: root.selected-players; color: #fff; font-size: 48px; horizontal-alignment: center; }
         Text { x: parent.width - 90px; y: 112px; width: 80px; text: @tr("of {}",root.selected-capacity); color: #bdbdbd; font-size: 18px; horizontal-alignment: center; }
-        Text { x: 24px; y: 139px; text: @tr("Minecraft: {} · Java: {}",root.profile_version,root.profile_java); color: #bdbdbd; font-size: 12px; }
         if root.game_busy || root.game_phase > 0: VerticalLayout {
             x: 200px; y: 145px; width: 500px; height: 70px; spacing: 8px;
             Rectangle { visible: root.game_phase < 8; height: 15px; border-radius: 7px; background: #08080880; clip: true;
@@ -245,15 +242,15 @@ export component AppWindow inherits Window {
             Text { text: root.game-message; color: #fff; horizontal-alignment: center; }
             if root.game_busy: Text { text: root.game_progress; color: #ccc; horizontal-alignment: center; font-size: 12px; }
         }
+        if !root.game_busy && (!root.start_debug || root.game_phase == 0): Text { x: 40px; y: root.game_phase > 0 ? 226px : 135px; height: 28px; text: @tr("Client mods"); color: #fff; font-size: 18px; font-weight: 700; }
         if !root.game_busy && (!root.start_debug || root.game_phase == 0): ScrollView {
-            x: 40px; y: root.game_phase > 0 ? 250px : 200px; width: parent.width - 80px; height: root.game_phase > 0 ? parent.height - 330px : parent.height - 280px;
-            VerticalLayout { spacing: 8px;
-                Text { height: 28px; text: @tr("Client mods"); color: #fff; font-size: 18px; font-weight: 700; }
+            x: 40px; y: root.game_phase > 0 ? 260px : 169px; width: parent.width - 80px; height: parent.height - self.y - 80px;
+            VerticalLayout { spacing: 8px; padding-right: 18px;
                 for modification[index] in root.mod-cards: Rectangle {
-                    height: 90px; border-radius: 8px; background: #ffffff0d; border-width: 1px; border-color: #ffffff26;
+                    height: 90px; border-radius: 8px; background: #1c1c20bb; border-width: 1px; border-color: #ffffff26;
                     Text { x: 12px; y: 12px; width: parent.width - 180px; text: modification.name; color: #fff; font-size: 16px; font-weight: 700; overflow: elide; }
                     Text { x: 12px; y: 38px; width: parent.width - 180px; text: modification.description; color: #ccc; font-size: 14px; overflow: elide; }
-                    Text { x: 12px; y: 64px; width: parent.width - 180px; text: modification.filename; color: #999; font-family: "monospace"; font-size: 11px; overflow: elide; }
+                    Text { x: 12px; y: 64px; width: parent.width - 180px; text: modification.filename; color: #dedede; font-family: "monospace"; font-size: 12px; overflow: elide; }
                     Toggle { x: parent.width - 142px; y: 32px; width: 130px; text: modification.enabled ? @tr("Enabled") : @tr("Disabled"); active-color: #4caf50; checked: modification.enabled; enabled: !root.servers_busy; toggled(value) => { root.toggle_mod(index); } }
                 }
                 if root.mod-cards.length == 0: Text { text: root.servers_busy ? @tr("Loading…") : @tr("No optional client mods installed"); color: #ccc; }
@@ -297,10 +294,11 @@ export component AppWindow inherits Window {
                 Text { text: @tr("Game location"); color: #fff; font-size: 14px; }
                 Rectangle { height: 42px; border-radius: 10px; background: #d9d9d933;
                     HorizontalLayout { padding-top: 6px; padding-bottom: 6px; padding-right: 10px; spacing: 8px;
-                        Action { text: root.game_directory; text-size: 14; align-left: true; clicked => { root.open-directory(); } }
+                        path-action := Action { label: root.game_directory; text: root.compact-path(root.game_directory); text-size: 14; align-left: true; clicked => { root.open-directory(); } }
                         Action { width: 164px; height: 28px; radius: 5px; background: #d9d9d9; text-color: #000; text: @tr("Change directory"); enabled: !root.import_busy; clicked => { root.choose_game_directory(); } }
                     }
                 }
+                if path-action.hovered: Text { text: root.game_directory; color: #fff; wrap: char-wrap; font-size: 13px; }
                 if root.status_code >= 4 && root.status_code != 5: Text { text: root.settings-message; color: #9fc8a7; font-size: 12px; wrap: word-wrap; }
                 Rectangle { min-height: 112px; border-radius: 10px; background: #d9d9d90d; border-width: 1px; border-color: #d9d9d933;
                     VerticalLayout { padding: 12px; spacing: 8px;

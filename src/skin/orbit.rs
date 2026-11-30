@@ -136,32 +136,42 @@ impl Model {
                     )
                     .to_image()
                 };
-                let mut tex = crop(base);
-                if let Some(layer) = layer {
-                    image::imageops::overlay(&mut tex, &crop(layer), 0, 0);
+                for (uv, inflate) in std::iter::once((base, 0.0))
+                    .chain(layer.map(|uv| (uv, if base == (0, 0) { 0.5 } else { 0.25 })))
+                {
+                    let mut tex = crop(uv);
+                    if !tex.pixels().any(|pixel| pixel[3] != 0) {
+                        continue;
+                    }
+                    if mirror {
+                        image::imageops::flip_horizontal_in_place(&mut tex);
+                    }
+                    let mut texture = Pixmap::new(tex.width(), tex.height())
+                        .ok_or_else(|| anyhow::anyhow!("Invalid skin face"))?;
+                    for (dst, src) in texture.pixels_mut().iter_mut().zip(tex.pixels()) {
+                        *dst = {
+                            let light = [1.0, 0.82, 0.78, 0.87, 1.0, 0.65][i];
+                            let shade = |v: u8| (v as f32 * light) as u8;
+                            tiny_skia::ColorU8::from_rgba(
+                                shade(src[0]),
+                                shade(src[1]),
+                                shade(src[2]),
+                                src[3],
+                            )
+                            .premultiply()
+                        };
+                    }
+                    model.faces.push(Face {
+                        corners: corners.map(|[x, y, z]| {
+                            [
+                                x + (x - cx).signum() * inflate,
+                                y + (y - cy).signum() * inflate,
+                                z + (z - cz).signum() * inflate,
+                            ]
+                        }),
+                        texture,
+                    });
                 }
-                if mirror {
-                    image::imageops::flip_horizontal_in_place(&mut tex);
-                }
-                let mut texture = Pixmap::new(tex.width(), tex.height())
-                    .ok_or_else(|| anyhow::anyhow!("Invalid skin face"))?;
-                for (dst, src) in texture.pixels_mut().iter_mut().zip(tex.pixels()) {
-                    *dst = {
-                        let light = [1.0, 0.82, 0.78, 0.87, 1.0, 0.65][i];
-                        let shade = |v: u8| (v as f32 * light) as u8;
-                        tiny_skia::ColorU8::from_rgba(
-                            shade(src[0]),
-                            shade(src[1]),
-                            shade(src[2]),
-                            src[3],
-                        )
-                        .premultiply()
-                    };
-                }
-                model.faces.push(Face {
-                    corners: *corners,
-                    texture,
-                });
             }
         }
         Ok(model)
@@ -217,7 +227,7 @@ impl Model {
                 self.avatar.height(),
             ),
         ));
-        let angles = Cell::new((-0.47_f32, 0.14_f32));
+        let angles = Cell::new((0.47_f32, 0.14_f32));
         window.set_skin_preview(self.render(angles.get().0, angles.get().1));
         let weak = window.as_weak();
         window.on_rotate_skin(move |dx, dy| {

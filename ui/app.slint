@@ -256,7 +256,21 @@ export component AppWindow inherits Window {
                 if root.mod-cards.length == 0: Text { text: root.servers_busy ? @tr("Loading…") : @tr("No optional client mods installed"); color: #ccc; }
             }
         }
-        if root.start_debug && root.game_phase > 0: ScrollView { x: 24px; y: 236px; width: parent.width - 48px; height: 184px; Rectangle { background: #080808cc; min-height: 180px; Text { text: root.game_log; color: #ddd; font-family: "monospace"; font-size: 11px; wrap: word-wrap; } } }
+        if root.start_debug && root.game_phase > 0: Rectangle {
+            x: 24px; y: 236px; width: parent.width - 48px; height: 184px;
+            background: #080808cc;
+            ScrollView {
+                horizontal-scrollbar-policy: always-off;
+                content-width: self.visible-width;
+                content-height: max(self.visible-height, log-text.preferred-height + 12px);
+                log-text := Text {
+                    x: 8px; y: 6px; width: parent.width - 16px;
+                    height: self.preferred-height; vertical-alignment: top;
+                    text: root.game_log; color: #ddd; font-family: "monospace";
+                    font-size: 11px; wrap: char-wrap;
+                }
+            }
+        }
         if root.game_error != "": Text { x: 24px; y: 428px; width: 580px; text: root.game_error; color: #ff9c79; font-size: 12px; wrap: word-wrap; }
         HorizontalLayout { x: parent.width - self.width - 20px; y: parent.height - 66px; width: (root.servers_busy || root.game_busy) ? 345px : 170px; height: 46px; spacing: 10px;
             if root.servers_busy && !root.game_busy: Action { text: @tr("Cancel"); clicked => { root.cancel_servers(); } }

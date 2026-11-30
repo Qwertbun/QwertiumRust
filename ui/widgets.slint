@@ -114,7 +114,10 @@ export component MemorySlider inherits Rectangle {
     opacity: enabled ? 1 : 0.4;
     accessible-role: slider;
     accessible-label: @tr("Game memory");
-    private property <float> fraction: (value - minimum)/max(1,maximum - minimum);
+    out property <int> displayed-value: touch.pressed ? min(maximum, minimum + round(drag-position*(maximum - minimum)/256)*256) : value;
+    private property <float> drag-position;
+    function track(x:length) { drag-position=min(1,max(0,(x - 9px)/max(1px,self.width - 18px))); }
+    private property <float> fraction: touch.pressed ? drag-position : (value - minimum)/max(1,maximum - minimum);
     Rectangle { x: 0px; y: 12px; width: parent.width; height: 6px; border-radius: 3px; background: #72727270; }
     for index in round(maximum/1024): Rectangle {
         x: (parent.width - 18px)*index/max(1,round(root.maximum/1024)-1)+8px; y: 0px; width: 3px; height: 3px; border-radius: 2px; background: Theme.accent;
@@ -123,7 +126,7 @@ export component MemorySlider inherits Rectangle {
         x: max(0px,(parent.width - 18px)*index/max(1,round(root.maximum/1024)-1)-6px); y: 22px; width: 32px; text: @tr("{}G",index+1); color: #fff; font-size: 12px;
     }
     Rectangle { x: (parent.width - 18px)*root.fraction; y: 6px; width: 18px; height: 18px; border-width: 2px; border-radius: 9px; border-color: Theme.accent; background: #222222;
-        animate x { duration: 70ms; }
+
     }
     focus := FocusScope { enabled: root.enabled; key-pressed(event) => {
         if event.text == Key.LeftArrow { root.value=max(root.minimum,root.value - 256); root.changed(root.value); return accept; }
@@ -131,8 +134,14 @@ export component MemorySlider inherits Rectangle {
         return reject;
     } }
     touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer;
-        pointer-event(event) => { if event.kind == PointerEventKind.down { focus.focus(); root.value=min(root.maximum,max(root.minimum,root.minimum+round((self.mouse-x - 9px)/max(1px,self.width - 18px)*(root.maximum - root.minimum)/256)*256));root.changed(root.value); } }
-        moved => { if self.pressed { root.value=min(root.maximum,max(root.minimum,root.minimum+round((self.mouse-x - 9px)/max(1px,self.width - 18px)*(root.maximum - root.minimum)/256)*256));root.changed(root.value); } }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down { focus.focus(); root.track(self.mouse-x); }
+            if event.kind == PointerEventKind.up {
+                root.track(self.mouse-x);
+                root.changed(min(root.maximum,root.minimum + round(root.drag-position*(root.maximum - root.minimum)/256)*256));
+            }
+        }
+        moved => { if self.pressed { root.track(self.mouse-x); } }
     }
 }
 

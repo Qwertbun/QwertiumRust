@@ -76,6 +76,7 @@ export component AppWindow inherits Window {
     in property <string> selected-capacity: "—";
     in property <[ModCard]> mod-cards;
     in property <image> skin-preview;
+    callback rotate-skin(float,float);
     in property <image> skin-head;
     in property <string> selected-online: "—";
     in property <float> game-fraction: 0;
@@ -168,7 +169,7 @@ export component AppWindow inherits Window {
     }
 
     if root.page == 1: Rectangle {
-        x: 50px; y: 70px; width: 800px; height: 450px; border-radius: 12px;
+        x: (parent.width - self.width)/2; y: 70px; width: 800px; height: 450px; border-radius: 12px;
         background: #0000004d; backdrop-blur: 10px;
         HorizontalLayout { x: 220px; y: 14px; width: 360px; height: 30px; spacing: 6px;
             IconAction { icon: @image-url("../assets/icons/settings.svg"); label: @tr("Settings"); clicked => { root.previous-page = 1; root.page = 4; } }
@@ -195,8 +196,19 @@ export component AppWindow inherits Window {
 
     if root.page == 2: Rectangle {
         y: 40px; height: parent.height - 40px; background: transparent;
-        Image { x: (parent.width/2 - 140px)/2; y: 105px; width: 140px; height: 280px; source: root.skin-preview; image-fit: contain; image-rendering: pixelated; }
-        Text { x: 0px; y: 50px; width: parent.width/2; text: root.username; color: #fff; font-family: "Times New Roman"; font-size: 40px; font-weight: 700; horizontal-alignment: center; }
+        Rectangle {
+            x: parent.width/4 - 110px; y: 95px; width: 204px; height: 310px; background: transparent;
+            Image { source: root.skin-preview; image-fit: contain; }
+            TouchArea {
+                private property <length> last-x; private property <length> last-y;
+                pointer-event(e) => { if e.kind == PointerEventKind.down { self.last-x=self.mouse-x; self.last-y=self.mouse-y; } }
+                moved => { if self.pressed {
+                    root.rotate-skin((self.mouse-x - self.last-x)/1px,(self.mouse-y - self.last-y)/1px);
+                    self.last-x=self.mouse-x; self.last-y=self.mouse-y;
+                } }
+            }
+        }
+        Text { x: -8px; y: 46px; width: parent.width/2; text: root.username; color: #fff; font-family: "Times New Roman"; font-size: 40px; font-weight: 700; horizontal-alignment: center; }
         ListView { x: parent.width - 410px; y: 36px; width: 362px; height: 365px;
             for card[index] in root.server-cards: Rectangle {
                 width: 350px; height: 85px; background: transparent;
@@ -280,8 +292,8 @@ export component AppWindow inherits Window {
                 }
                 Toggle { text: @tr("Turbo mode"); checked <=> root.turbo_mode; enabled: !root.import_busy; toggled(value) => { root.game_preferences_changed(); } }
                 if root.turbo_mode: Text { text: @tr("Automatically tunes memory and Forge workers and disables FFmpeg initialization."); color: #ffffffb8; font-size: 12px; wrap: word-wrap; }
-                Text { text: @tr("Game memory: {} MB",root.memory); color: #fff; font-size: 14px; }
-                MemorySlider { minimum: 1024; maximum: root.memory_limit; value: root.memory; enabled: !root.turbo_mode && !root.import_busy && root.memory_limit > 1024; changed(value) => { root.memory = min(1024 + round((value - 1024)/256)*256,root.memory_limit); root.memory_changed(root.memory); } }
+                Text { text: @tr("Game memory: {} MB",memory-slider.displayed-value); color: #fff; font-size: 14px; }
+                memory-slider := MemorySlider { minimum: 1024; maximum: root.memory_limit; value: root.memory; enabled: !root.turbo_mode && !root.import_busy && root.memory_limit > 1024; changed(value) => { root.memory = min(1024 + round((value - 1024)/256)*256,root.memory_limit); root.memory_changed(root.memory); } }
                 Text { text: @tr("Game location"); color: #fff; font-size: 14px; }
                 Rectangle { height: 42px; border-radius: 10px; background: #d9d9d933;
                     HorizontalLayout { padding-top: 6px; padding-bottom: 6px; padding-right: 10px; spacing: 8px;

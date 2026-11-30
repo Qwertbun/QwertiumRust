@@ -256,8 +256,8 @@ fn main() -> Result<(), slint::PlatformError> {
     let _log_guard = init_logging();
     tracing::info!("Application starting");
     let window = AppWindow::new()?;
-    window.set_skin_preview(skin::default_preview());
-    window.set_skin_head(skin::default_head());
+    crate::skin::reset(&window);
+
     interface::attach(&window);
     let _servers = servers::attach(&window);
     let settings = Arc::new(Mutex::new(Settings::load()));

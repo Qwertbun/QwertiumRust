@@ -4382,6 +4382,7 @@ dependencies = [
  "tar",
  "tempfile",
  "time",
+ "tiny-skia 0.12.0",
  "tokio",
  "tokio-tungstenite",
  "tracing",

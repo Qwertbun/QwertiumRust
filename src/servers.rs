@@ -213,7 +213,7 @@ pub fn attach(window: &AppWindow) -> Worker {
                 }
                 let result = match result {
                     Ok(Loaded::Login(active, stored)) => {
-                        if let Some(url)=active.skin_url.clone(){let weak=weak.clone();let username=active.username.clone();let slim=active.slim;skin_task=Some(tokio::spawn(async move{if let Ok(buffer)=crate::skin::fetch(&url,slim).await{let _=slint::invoke_from_event_loop(move||if let Some(w)=weak.upgrade(){if w.get_username().as_str()==username{w.set_skin_head(slint::Image::from_rgba8(crate::skin::head(&buffer)));w.set_skin_preview(slint::Image::from_rgba8(buffer));}});}}));}
+                        if let Some(url)=active.skin_url.clone(){let weak=weak.clone();let username=active.username.clone();let slim=active.slim;skin_task=Some(tokio::spawn(async move{if let Ok(buffer)=crate::skin::fetch(&url,slim).await{let _=slint::invoke_from_event_loop(move||if let Some(w)=weak.upgrade(){if w.get_username().as_str()==username{buffer.install(&w);}});}}));}
                         session = Some(active); Ok(Loaded::LoginStatus(stored,matches!(command,Command::Restore(_)))) },
                     Err(failure) => { client.disconnect(); session = None; Err(failure) },
                     other => other,
@@ -232,8 +232,8 @@ pub fn attach(window: &AppWindow) -> Worker {
             let credentials =
                 Credentials::new(w.get_login().as_str(), w.get_password().to_string());
             w.set_password("".into());
-            w.set_skin_head(crate::skin::default_head());
-            w.set_skin_preview(crate::skin::default_preview());
+
+            crate::skin::reset(&w);
             clear_selection(&w);
             if let Some(c) = credentials {
                 send(&tx, Command::Login(c, w.get_remember_login()), &w);
@@ -249,7 +249,7 @@ pub fn attach(window: &AppWindow) -> Worker {
         if index >= 0 {
             if let Some(w) = ready(&weak, 11) {
                 clear_selection(&w);
-                w.set_skin_preview(crate::skin::default_preview());
+                crate::skin::reset(&w);
                 send(&tx, Command::Restore(index as usize), &w);
             }
         }
@@ -519,8 +519,8 @@ fn publish(window: slint::Weak<AppWindow>, result: Result<Loaded, Failure>) {
                 clear_selection(&window);
                 window.set_servers(ModelRc::new(VecModel::default()));
                 window.set_servers_status(13);
-                window.set_skin_head(crate::skin::default_head());
-                window.set_skin_preview(crate::skin::default_preview());
+
+                crate::skin::reset(&window);
                 window.set_page(if window.get_saved_logins().row_count() > 0 {
                     1
                 } else {

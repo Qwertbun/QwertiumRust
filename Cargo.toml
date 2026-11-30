@@ -5,6 +5,7 @@ edition = "2024"
 build = "build.rs"
 
 [dependencies]
+tiny-skia = "=0.12.0"
 regex = "=1.13.2"
 keyring = "=4.2.0"
 rsa = { version = "=0.10.0", features = ["hazmat", "pkcs1v15"] }
@@ -45,3 +46,6 @@ slint-build = "=1.19.0"
 [target.'cfg(windows)'.dependencies]
 wmi = { version = "=0.18.4", default-features = false }
 winreg = "=0.56.0"
+
+[profile.dev.package."tiny-skia:0.12.0"]
+opt-level = 3

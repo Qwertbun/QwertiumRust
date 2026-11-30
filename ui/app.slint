@@ -1,4 +1,4 @@
-import { Palette, ScrollView, ListView } from "std-widgets.slint";
+import { AboutSlint, Palette, ScrollView, ListView } from "std-widgets.slint";
 import { Action, IconAction, Entry, Toggle, MemorySlider, LanguageSelect, Theme } from "widgets.slint";
 
 export struct ServerCard { title: string, address: string, players: string, occupancy: float }
@@ -343,6 +343,7 @@ export component AppWindow inherits Window {
                 IconAction { width: 36px; height: 36px; icon-size: 32px; icon: @image-url("../assets/icons/website.svg"); label: @tr("Website"); clicked => { root.open-link(2); } }
             }
             Action { height: 20px; text-size: 12; text-weight: 700; text: @tr("Launcher version: {}","0.1.0"); clicked => { root.dialog-title = @tr("Launcher update"); root.dialog-message = @tr("Update checks are unavailable in this development build."); root.dialog-action = 0; root.dialog-open = true; } }
+            AboutSlint { }
         }
     }
 

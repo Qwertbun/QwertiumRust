@@ -83,7 +83,7 @@ pub fn attach(window: &AppWindow) {
 /// Quarantine the exact legacy cache roots, keeping user files recoverable.
 pub fn clear_cache(root: &std::path::Path) -> anyhow::Result<()> {
     let root = crate::storage::existing_layout(root)?;
-    let lock_path = files::within(&root, ".qwertium.lock")?;
+    let lock_path = files::within(&root, ".MSRP-Launcher.lock")?;
     let lock = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)

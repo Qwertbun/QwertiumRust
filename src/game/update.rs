@@ -389,7 +389,9 @@ fn quarantine_unknown(
                 directories.push(path);
             } else if !expected.contains(&path)
                 && !rel.ends_with(".disable")
-                && !rel.split('/').any(|p| p.starts_with(".qwertium-"))
+                && !rel
+                    .split('/')
+                    .any(|p| p.starts_with(".MSRP-Launcher-") || p.starts_with(".qwertium-"))
             {
                 // Quarantine instead of destroying existing local files.
                 files::backup(root, &path)?;

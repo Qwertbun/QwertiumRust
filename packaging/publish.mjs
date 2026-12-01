@@ -9,9 +9,9 @@ const response = await fetch(new URL('/release/get_token', origin));
 if (!response.ok) throw new Error('Release token request failed');
 const challenge = await response.json();
 const token = publicDecrypt(key, Buffer.from(challenge.token, 'hex'));
-const files = (await readdir(directory)).filter(name => name.endsWith('.nupkg') || name.endsWith('.AppImage') || name.endsWith('.exe') || name.endsWith('.dmg') || name.endsWith('.zip') || name.startsWith('signed-qwertium-'))
+const files = (await readdir(directory)).filter(name => name.endsWith('.nupkg') || name.endsWith('.AppImage') || name.endsWith('.exe') || name.endsWith('.dmg') || name.endsWith('.zip') || name.startsWith('signed-msrp-launcher-'))
     .sort((a, b) => Number(a.startsWith('signed-')) - Number(b.startsWith('signed-')));
-if (!files.some(name => name.endsWith('.nupkg')) || !files.some(name => name.startsWith('signed-qwertium-')))
+if (!files.some(name => name.endsWith('.nupkg')) || !files.some(name => name.startsWith('signed-msrp-launcher-')))
     throw new Error('Release package or signed feed missing');
 for (const name of files) {
     const url = new URL('/release/upload', origin);

@@ -167,7 +167,7 @@ pub async fn run(
     progress: Arc<Progress>,
 ) -> Result<()> {
     let root = crate::storage::ensure_layout(&options.root)?;
-    let lock_path = files::within(&root, ".qwertium.lock")?;
+    let lock_path = files::within(&root, ".MSRP-Launcher.lock")?;
     let lock = std::fs::OpenOptions::new()
         .create(true)
         .truncate(false)
@@ -212,7 +212,7 @@ pub async fn run(
     progress.phase(7);
     let natives = Arc::new(
         tempfile::Builder::new()
-            .prefix(".qwertium-natives-")
+            .prefix(".MSRP-Launcher-natives-")
             .tempdir_in(&client_root)?,
     );
     for library in libraries

@@ -140,7 +140,7 @@ async fn install(
     .await?;
     let temporary = std::sync::Arc::new(
         tempfile::Builder::new()
-            .prefix(".qwertium-extract-")
+            .prefix(".MSRP-Launcher-extract-")
             .tempdir_in(root.join("java"))?,
     );
     let guard = temporary.clone();

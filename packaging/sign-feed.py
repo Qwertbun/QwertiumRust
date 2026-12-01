@@ -12,13 +12,13 @@ def main(directory: Path, channel: str):
     feed = json.loads((directory / f"releases.{channel}.json").read_text())
     for asset in feed["Assets"]:
         name = asset["FileName"]
-        if Path(name).name != name or asset["PackageId"] != channel:
+        if Path(name).name != name or asset["PackageId"] != "MSRP-Launcher":
             raise ValueError("Invalid asset name or channel")
         digest = hashlib.sha256((directory / name).read_bytes()).hexdigest()
         if digest.lower() != asset["SHA256"].lower():
             raise ValueError("Release package hash mismatch")
     payload = json.dumps({"channel": channel, "feed": feed}, separators=(",", ":"))
-    pem = os.environ["QWERTIUM_RELEASE_PRIVATE_KEY"]
+    pem = os.environ["MSRP_RELEASE_PRIVATE_KEY"]
     with tempfile.TemporaryDirectory() as temporary:
         key = Path(temporary) / "key.pem"
         key.write_text(pem)

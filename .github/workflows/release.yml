@@ -26,7 +26,7 @@ jobs:
       - name: Build, pack, and sign
         id: release
         env:
-          QWERTIUM_RELEASE_PRIVATE_KEY: ${{ secrets.QWERTIUM_RELEASE_PRIVATE_KEY }}
+          MSRP_RELEASE_PRIVATE_KEY: ${{ secrets.QWERTIUM_RELEASE_PRIVATE_KEY }}
         run: python packaging/release.py
       - name: Publish to launcher server
         shell: bash

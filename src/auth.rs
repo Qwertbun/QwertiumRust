@@ -81,19 +81,42 @@ impl Session {
 }
 
 pub struct SavedLogins {
-    entry: keyring::Entry,
+    entry: crate::session_store::Store,
     pub logins: Vec<Credentials>,
 }
 
 impl SavedLogins {
     pub fn load(endpoint: &str) -> Result<Self, ()> {
-        let entry =
-            keyring::Entry::new("QwertiumRust", &format!("sessions:{endpoint}")).map_err(|_| ())?;
-        let logins: Vec<Credentials> = match entry.get_password() {
-            Ok(value) => serde_json::from_str(&Zeroizing::new(value)).map_err(|_| ())?,
-            Err(keyring::Error::NoEntry) => Vec::new(),
-            Err(_) => return Err(()),
-        };
+        let entry = crate::session_store::Store::new(endpoint)?;
+        let mut value = entry.read()?;
+        if value.is_none() {
+            for service in ["MSRP-Launcher", "QwertiumRust"] {
+                let old = keyring::Entry::new(service, &format!("sessions:{endpoint}"))
+                    .map_err(|_| ())?;
+                match old.get_password() {
+                    Ok(secret) => {
+                        let secret = Zeroizing::new(secret);
+                        let saved: Vec<Credentials> =
+                            serde_json::from_str(&secret).map_err(|_| ())?;
+                        if saved.len() > 4 {
+                            return Err(());
+                        }
+                        entry.write(&secret)?;
+                        if service != "MSRP-Launcher" || cfg!(windows) {
+                            old.delete_credential().map_err(|_| ())?;
+                        }
+                        value = Some(secret);
+                        break;
+                    }
+                    Err(keyring::Error::NoEntry) => {}
+                    Err(_) => return Err(()),
+                }
+            }
+        }
+        let logins: Vec<Credentials> = value
+            .map(|value| serde_json::from_str(&value).map_err(|_| ()))
+            .transpose()?
+            .unwrap_or_default();
         if logins.len() > 4 {
             return Err(());
         }
@@ -134,15 +157,8 @@ impl SavedLogins {
     }
 
     fn write(&mut self, logins: Vec<Credentials>) -> Result<(), ()> {
-        if logins.is_empty() {
-            match self.entry.delete_credential() {
-                Ok(()) | Err(keyring::Error::NoEntry) => {}
-                Err(_) => return Err(()),
-            }
-        } else {
-            let value = Zeroizing::new(serde_json::to_string(&logins).map_err(|_| ())?);
-            self.entry.set_password(&value).map_err(|_| ())?;
-        }
+        let value = Zeroizing::new(serde_json::to_string(&logins).map_err(|_| ())?);
+        self.entry.write(&value)?;
         self.logins = logins;
         Ok(())
     }

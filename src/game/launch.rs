@@ -201,7 +201,7 @@ pub async fn run(
     if profile.java_version >= 9 {
         use std::io::Write;
         let mut temporary = tempfile::Builder::new()
-            .prefix(".qwertium-jvm-")
+            .prefix(".MSRP-Launcher-jvm-")
             .suffix(".args")
             .tempfile_in(client)?;
         for argument in &args.jvm {

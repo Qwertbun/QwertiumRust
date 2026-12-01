@@ -19,11 +19,11 @@ use velopack::{
     sources::{HttpSource, UpdateSource},
 };
 
-const BASE: &str = match option_env!("QWERTIUM_RELEASE_BASE") {
+const BASE: &str = match option_env!("MSRP_RELEASE_BASE") {
     Some(url) => url,
     None => "https://owa.mine-souls.ru:1370/files/release",
 };
-const KEY: Option<&str> = option_env!("QWERTIUM_RELEASE_PUBLIC_KEY");
+const KEY: Option<&str> = option_env!("MSRP_RELEASE_PUBLIC_KEY");
 
 #[derive(Deserialize)]
 struct Envelope {
@@ -44,7 +44,7 @@ struct SignedSource {
 impl SignedSource {
     fn feed(&self, channel: &str, app: &Manifest) -> Result<VelopackAssetFeed> {
         ensure!(
-            channel.starts_with("qwertium-")
+            channel.starts_with("msrp-launcher-")
                 && channel
                     .bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),

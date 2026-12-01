@@ -16,6 +16,7 @@ use tracing_appender::non_blocking::WorkerGuard;
 
 mod auth;
 mod background;
+mod branding;
 mod device;
 mod game;
 mod interface;
@@ -24,6 +25,7 @@ pub mod profile;
 mod rpc;
 mod server_status;
 mod servers;
+mod session_store;
 mod skin;
 mod storage;
 mod updates;
@@ -196,12 +198,34 @@ impl Settings {
     }
 
     fn load() -> Self {
-        let mut settings: Self = settings_path()
+        let current = settings_path();
+        let legacy = ProjectDirs::from("com", "Qwertium", "Qwertium")
+            .map(|dirs| dirs.config_dir().join("settings.json"));
+        let migrate = current.as_ref().is_some_and(|p| !p.exists());
+        let source = if migrate {
+            legacy.as_ref()
+        } else {
+            current.as_ref()
+        };
+        let loaded = source
             .and_then(|path| fs::read(path).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        let imported = loaded.is_some();
+        let mut settings: Self = loaded.unwrap_or_default();
         if !LANGUAGES.iter().any(|(_, code)| *code == settings.language) {
             settings.language = default_language();
+        }
+        if migrate && imported {
+            if settings.save().is_err() {
+                tracing::warn!("Could not migrate launcher settings; original retained");
+            } else if settings.game_directory.as_ref().is_none_or(|path| {
+                !ProjectDirs::from("com", "Qwertium", "Qwertium")
+                    .is_some_and(|old| path.starts_with(old.data_local_dir()))
+            }) {
+                if let Err(error) = branding::archive_legacy_data() {
+                    tracing::warn!("Some previous launcher data could not be archived: {error}");
+                }
+            }
         }
         settings
     }
@@ -222,12 +246,12 @@ impl Settings {
 }
 
 fn settings_path() -> Option<PathBuf> {
-    ProjectDirs::from("com", "Qwertium", "Qwertium")
+    ProjectDirs::from_path(PathBuf::from("MSRP-Launcher"))
         .map(|directories| directories.config_dir().join("settings.json"))
 }
 
 fn init_logging() -> Option<WorkerGuard> {
-    let log_directory = ProjectDirs::from("com", "Qwertium", "Qwertium")?
+    let log_directory = ProjectDirs::from_path(PathBuf::from("MSRP-Launcher"))?
         .cache_dir()
         .join("logs");
     if fs::create_dir_all(&log_directory).is_err() {
@@ -235,7 +259,7 @@ fn init_logging() -> Option<WorkerGuard> {
         return None;
     }
 
-    let appender = tracing_appender::rolling::daily(log_directory, "qwertium.log");
+    let appender = tracing_appender::rolling::daily(log_directory, "MSRP-Launcher.log");
     let (writer, guard) = tracing_appender::non_blocking(appender);
     if tracing_subscriber::fmt()
         .with_ansi(false)

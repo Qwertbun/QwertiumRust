@@ -20,28 +20,28 @@ def main():
         ["cargo", "metadata", "--locked", "--no-deps", "--format-version=1"],
         cwd=root, text=True,
     ))
-    package = next(p for p in metadata["packages"] if p["name"] == "qwertium")
+    package = next(p for p in metadata["packages"] if p["name"] == "msrp-launcher")
     version = package["version"]
-    command = ["cargo", "build", "--release", "--locked", "--bin", "qwertium",
+    command = ["cargo", "build", "--release", "--locked", "--bin", "MSRP-Launcher",
                "--message-format=json-render-diagnostics"]
     result = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, text=True, check=True)
     binary = next(Path(event["executable"]) for event in map(json.loads, result.stdout.splitlines())
                   if event.get("reason") == "compiler-artifact" and event.get("executable")
-                  and event["target"]["name"] == "qwertium")
+                  and event["target"]["name"] == "MSRP-Launcher")
     output = Path(metadata["target_directory"]) / "dist"
     output.mkdir(exist_ok=True)
-    stem = f"qwertium-{version}-{host}"
+    stem = f"MSRP-Launcher-{version}-{host}"
     with tempfile.TemporaryDirectory(dir=output) as temporary:
         staging = Path(temporary)
         payload = staging / stem
         payload.mkdir()
         if "apple-darwin" in host:
-            contents = payload / "Qwertium.app" / "Contents"
+            contents = payload / "MSRP-Launcher.app" / "Contents"
             (contents / "MacOS").mkdir(parents=True)
-            shutil.copy2(binary, contents / "MacOS" / "qwertium")
+            shutil.copy2(binary, contents / "MacOS" / "MSRP-Launcher")
             (contents / "Info.plist").write_bytes(plistlib.dumps(dict(
-                CFBundleExecutable="qwertium", CFBundleName="Qwertium",
-                CFBundleIdentifier="ru.mine-souls.qwertium", CFBundlePackageType="APPL",
+                CFBundleExecutable="MSRP-Launcher", CFBundleName="MSRP Launcher",
+                CFBundleIdentifier="ru.mine-souls.msrp-launcher", CFBundlePackageType="APPL",
                 CFBundleVersion=version, CFBundleShortVersionString=version,
             )))
         else:

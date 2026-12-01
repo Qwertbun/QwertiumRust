@@ -34,7 +34,7 @@ impl Http {
             client: Client::builder()
                 .connect_timeout(Duration::from_secs(15))
                 .read_timeout(Duration::from_secs(30))
-                .user_agent("QwertiumRust/0.1")
+                .user_agent("MSRP-Launcher/0.1")
                 .redirect(reqwest::redirect::Policy::limited(8))
                 .build()?,
             origin: Url::parse(ORIGIN)?,
@@ -106,7 +106,7 @@ impl Http {
         let identity = hex::encode(sha2::Sha256::digest(
             format!("{}:{}:{}", target.to_string_lossy(), url, checksum.1).as_bytes(),
         ));
-        let partial = files::within(parent, &format!(".qwertium-{identity}.part"))?;
+        let partial = files::within(parent, &format!(".MSRP-Launcher-{identity}.part"))?;
         let mut last = None;
         for attempt in 0..3 {
             self.progress.check()?;

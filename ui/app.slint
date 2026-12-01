@@ -8,6 +8,7 @@ export struct SessionCard { name: string, last_used: string }
 export component AppWindow inherits Window {
     in-out property <string> window-title: "MSRP Launcher";
     title: window-title;
+    icon: @image-url("../assets/logo.png");
     width: 870px;
     height: 535px;
     no-frame: true;

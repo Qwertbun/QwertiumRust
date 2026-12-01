@@ -43,6 +43,7 @@ velopack = { version = "=1.3.39-g8d2844f", features = ["public-utils"] }
 
 [build-dependencies]
 slint-build = "=1.19.0"
+winresource = "=0.1.34"
 
 [target.'cfg(windows)'.dependencies]
 wmi = { version = "=0.18.4", default-features = false }

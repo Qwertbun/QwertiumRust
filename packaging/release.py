@@ -45,10 +45,11 @@ def main():
         shutil.copy2(binary, tmp)
         appearance = []
         if "windows" in host:
-            appearance = ["--splashImage", str(root / "packaging" / "installer.gif"),
+            appearance = ["--icon", str(root / "assets" / "app.ico"),
+                          "--splashImage", str(root / "packaging" / "installer.gif"),
                           "--splashProgressColor", "#FF681F"]
         subprocess.run([os.environ.get("VPK", "vpk"), "pack", "--packId", channel,
-                        "--packTitle", "Qwertium", "--packVersion", version, "--packDir", tmp,
+                        "--packTitle", "MSRP Launcher", "--packVersion", version, "--packDir", tmp,
                         "--mainExe", binary.name, "--channel", channel, "--outputDir", str(output),
                         "--delta", "None", *appearance], check=True)
     if not (output / f"releases.{channel}.json").is_file():

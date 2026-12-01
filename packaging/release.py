@@ -43,10 +43,14 @@ def main():
         raise ValueError(f"Release destination must be empty: {output}")
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy2(binary, tmp)
+        appearance = []
+        if "windows" in host:
+            appearance = ["--splashImage", str(root / "packaging" / "installer.gif"),
+                          "--splashProgressColor", "#FF681F"]
         subprocess.run([os.environ.get("VPK", "vpk"), "pack", "--packId", channel,
                         "--packTitle", "Qwertium", "--packVersion", version, "--packDir", tmp,
                         "--mainExe", binary.name, "--channel", channel, "--outputDir", str(output),
-                        "--delta", "None"], check=True)
+                        "--delta", "None", *appearance], check=True)
     if not (output / f"releases.{channel}.json").is_file():
         sys.exit("Velopack did not produce the expected channel")
     subprocess.run([sys.executable, str(root / "packaging" / "sign-feed.py"), str(output), channel], check=True)

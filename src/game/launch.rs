@@ -222,7 +222,10 @@ pub async fn run(
         command.args(&args.jvm);
     }
     command.args(&args.game);
+    tracing::info!(java = %java.display(), working_directory = %client.display(),
+        "Starting Minecraft; command arguments omitted to protect session secrets");
     let mut child = command.spawn().context("Could not start Java")?;
+    tracing::info!(pid = ?child.id(), "Minecraft process started");
     let stdout = child.stdout.take().context("Missing game output")?;
     let stderr = child.stderr.take().context("Missing game error output")?;
     let out = tokio::spawn(drain(
@@ -230,12 +233,14 @@ pub async fn run(
         progress.clone(),
         session.access_token.clone(),
         options.debug,
+        "stdout",
     ));
     let err = tokio::spawn(drain(
         stderr,
         progress.clone(),
         session.access_token.clone(),
         options.debug,
+        "stderr",
     ));
     progress.phase(8);
     let result = loop {
@@ -259,6 +264,10 @@ pub async fn run(
     let _ = out.await;
     let _ = err.await;
     drop(argfile);
+    match &result {
+        Ok(()) => tracing::info!("Minecraft process exited normally"),
+        Err(error) => tracing::error!(%error, "Minecraft process failed"),
+    }
     result
 }
 
@@ -267,26 +276,68 @@ async fn drain<R: tokio::io::AsyncRead + Unpin>(
     progress: Arc<Progress>,
     token: String,
     debug: bool,
+    stream: &'static str,
 ) {
     let token = zeroize::Zeroizing::new(token);
     let mut buffer = [0u8; 4096];
     let mut pending = String::new();
-    while let Ok(n) = reader.read(&mut buffer).await {
+    loop {
+        let n = match reader.read(&mut buffer).await {
+            Ok(n) => n,
+            Err(error) => {
+                tracing::warn!(stream, %error, "Game output stream failed");
+                break;
+            }
+        };
         if n == 0 {
             break;
-        }
-        if !debug {
-            continue;
         }
         pending.push_str(&String::from_utf8_lossy(&buffer[..n]));
         // Keep incomplete lines so secrets split across read boundaries are redacted too.
         while let Some(end) = pending.find('\n') {
             let line: String = pending.drain(..=end).collect();
-            progress.log(&line.replace(token.as_str(), "[redacted]"));
+            output_line(&line, &progress, &token, debug, stream);
         }
         if pending.len() > 64 * 1024 {
-            pending.clear();
-            progress.log("[long output line omitted]\n");
+            // Retain a possible split token; never split a complete token at the cut.
+            let mut cut = pending.len().saturating_sub(token.len().saturating_sub(1));
+            while !pending.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            if !token.is_empty() {
+                for (start, _) in pending.match_indices(token.as_str()) {
+                    if start < cut && start + token.len() > cut {
+                        cut = start;
+                        break;
+                    }
+                }
+            }
+            let chunk: String = pending.drain(..cut).collect();
+            if !chunk.is_empty() {
+                output_line(&chunk, &progress, &token, debug, stream);
+            }
         }
+    }
+    if !pending.is_empty() {
+        output_line(&pending, &progress, &token, debug, stream);
+    }
+}
+
+fn output_line(line: &str, progress: &Arc<Progress>, token: &str, debug: bool, stream: &str) {
+    let safe = if token.is_empty() {
+        line.to_owned()
+    } else {
+        line.replace(token, "[redacted]")
+    };
+    let text = safe.trim_end();
+    if text.contains("[ERROR]") || text.contains("/ERROR]") || text.contains("[FATAL]") {
+        tracing::error!(stream, output = text, "Minecraft output");
+    } else if text.contains("[WARN]") || text.contains("/WARN]") {
+        tracing::warn!(stream, output = text, "Minecraft output");
+    } else {
+        tracing::info!(stream, output = text, "Minecraft output");
+    }
+    if debug {
+        progress.log(&safe);
     }
 }

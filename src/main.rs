@@ -12,7 +12,6 @@ use directories::{BaseDirs, ProjectDirs};
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
 use sysinfo::{MemoryRefreshKind, RefreshKind, System};
-use tracing_appender::non_blocking::WorkerGuard;
 
 mod auth;
 mod background;
@@ -21,6 +20,7 @@ mod device;
 mod game;
 mod interface;
 mod legacy;
+mod logging;
 pub mod profile;
 mod rpc;
 mod server_status;
@@ -211,6 +211,8 @@ impl Settings {
             .and_then(|path| fs::read(path).ok())
             .and_then(|bytes| serde_json::from_slice(&bytes).ok());
         let imported = loaded.is_some();
+        tracing::debug!(path = ?source, loaded = imported, migrating = migrate && imported,
+            "Loading launcher settings; stored values omitted");
         let mut settings: Self = loaded.unwrap_or_default();
         if !LANGUAGES.iter().any(|(_, code)| *code == settings.language) {
             settings.language = default_language();
@@ -239,40 +241,17 @@ impl Settings {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
 
         let bytes = serde_json::to_vec_pretty(self).map_err(|error| error.to_string())?;
-        AtomicFile::new(path, AllowOverwrite)
+        AtomicFile::new(&path, AllowOverwrite)
             .write(|file| std::io::Write::write_all(file, &bytes))
-            .map_err(|error| error.to_string())
+            .map_err(|error| error.to_string())?;
+        tracing::debug!(path = %path.display(), "Launcher settings saved");
+        Ok(())
     }
 }
 
 fn settings_path() -> Option<PathBuf> {
     ProjectDirs::from_path(PathBuf::from("MSRP-Launcher"))
         .map(|directories| directories.config_dir().join("settings.json"))
-}
-
-fn init_logging() -> Option<WorkerGuard> {
-    let log_directory = ProjectDirs::from_path(PathBuf::from("MSRP-Launcher"))?
-        .cache_dir()
-        .join("logs");
-    if fs::create_dir_all(&log_directory).is_err() {
-        eprintln!("Could not initialize local application logs");
-        return None;
-    }
-
-    let appender = tracing_appender::rolling::daily(log_directory, "MSRP-Launcher.log");
-    let (writer, guard) = tracing_appender::non_blocking(appender);
-    if tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_max_level(tracing::Level::INFO)
-        .with_writer(writer)
-        .try_init()
-        .is_err()
-    {
-        eprintln!("Could not initialize local application logs");
-        return None;
-    }
-
-    Some(guard)
 }
 
 fn default_game_directory() -> Option<PathBuf> {
@@ -286,11 +265,20 @@ fn default_game_directory() -> Option<PathBuf> {
 }
 
 fn main() -> Result<(), slint::PlatformError> {
+    logging::attach_parent_console();
     velopack::VelopackApp::build().run();
-    let _log_guard = init_logging();
+    let _log_guards = logging::init();
     let pending_update = updates::start();
-    tracing::info!("Application starting");
-    let window = AppWindow::new()?;
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        os = std::env::consts::OS,
+        arch = std::env::consts::ARCH,
+        "Application starting"
+    );
+    let window = AppWindow::new().map_err(|error| {
+        tracing::error!(%error, "Could not create launcher window");
+        error
+    })?;
     window.set_launcher_version(env!("CARGO_PKG_VERSION").into());
     let _background = background::attach(&window);
     crate::skin::reset(&window);
@@ -570,6 +558,9 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     let result = window.run();
+    if let Err(error) = &result {
+        tracing::error!(%error, "Launcher event loop failed");
+    }
     updates::apply_on_exit(pending_update);
     tracing::info!("Application stopped");
     result

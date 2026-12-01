@@ -108,11 +108,15 @@ impl UpdateSource for SignedSource {
 }
 
 fn stage(manager: &UpdateManager) -> Result<Option<UpdateInfo>> {
+    tracing::info!("Checking signed launcher release feed");
     let UpdateCheck::UpdateAvailable(update) = manager.check_for_updates()? else {
+        tracing::debug!("No newer launcher release available");
         return Ok(None);
     };
+    tracing::info!(version = %update.TargetFullRelease.Version, "Downloading launcher update in background");
     manager.download_updates(&update, None)?;
     verify_download(&update.TargetFullRelease)?;
+    tracing::info!(version = %update.TargetFullRelease.Version, "Launcher update verified; will apply on normal exit");
     Ok(Some(*update))
 }
 
@@ -142,7 +146,10 @@ fn verify_download(asset: &VelopackAsset) -> Result<()> {
 
 pub fn start() -> Receiver<UpdateInfo> {
     let (sender, receiver) = mpsc::sync_channel(1);
-    let Some(key) = KEY else { return receiver };
+    let Some(key) = KEY else {
+        tracing::debug!("Automatic update checks disabled: build has no release verification key");
+        return receiver;
+    };
     thread::spawn(move || {
         let Ok(key) = PublicKey::from_public_key_pem(key) else {
             tracing::error!("Invalid release verification key");
@@ -153,6 +160,7 @@ pub fn start() -> Receiver<UpdateInfo> {
             key,
         };
         let Ok(manager) = UpdateManager::new(source, None, None) else {
+            tracing::debug!("Automatic updater unavailable outside a packaged installation");
             return;
         };
         loop {
@@ -164,6 +172,10 @@ pub fn start() -> Receiver<UpdateInfo> {
                 Ok(None) => {}
                 Err(error) => tracing::warn!("Launcher update check or download failed: {error}"),
             }
+            tracing::debug!(
+                next_check_hours = 4,
+                "Waiting for next launcher update check"
+            );
             thread::sleep(Duration::from_secs(4 * 3600));
         }
     });
@@ -172,8 +184,10 @@ pub fn start() -> Receiver<UpdateInfo> {
 
 pub fn apply_on_exit(receiver: Receiver<UpdateInfo>) {
     let Ok(update) = receiver.try_recv() else {
+        tracing::debug!("No staged launcher update to apply on exit");
         return;
     };
+    tracing::info!(version = %update.TargetFullRelease.Version, "Scheduling verified launcher update after process exit");
     let Ok(manager) = UpdateManager::new(HttpSource::new(BASE), None, None) else {
         tracing::warn!("Cannot locate installed launcher for update");
         return;

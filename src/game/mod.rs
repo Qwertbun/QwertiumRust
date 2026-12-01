@@ -4,6 +4,7 @@ pub mod archive;
 pub mod download;
 pub mod files;
 pub mod java;
+mod java_sources;
 pub mod launch;
 pub mod libraries;
 pub mod mods;
@@ -79,6 +80,21 @@ impl Progress {
         Ok(())
     }
     pub fn phase(&self, code: i32) {
+        let stage = match code {
+            1 => "profile",
+            2 => "assets",
+            3 => "libraries",
+            4 => "client",
+            5 => "java",
+            6 => "authentication agent",
+            7 => "prepare process",
+            8 => "game running",
+            9 => "game closed",
+            10 => "failed",
+            11 => "cancelled",
+            _ => "prepare",
+        };
+        tracing::info!(stage, phase = code, "Game preparation phase changed");
         self.done.store(0, Ordering::Relaxed);
         let weak = self.weak.clone();
         let _ = slint::invoke_from_event_loop(move || {
@@ -166,6 +182,8 @@ pub async fn run(
     options: Options,
     progress: Arc<Progress>,
 ) -> Result<()> {
+    tracing::info!(profile = %profile.uuid, root = %options.root.display(), java_major = profile.java_version,
+        memory_mb = options.memory, "Preparing game launch");
     let root = crate::storage::ensure_layout(&options.root)?;
     let lock_path = files::within(&root, ".MSRP-Launcher.lock")?;
     let lock = std::fs::OpenOptions::new()

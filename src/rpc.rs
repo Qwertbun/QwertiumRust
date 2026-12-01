@@ -53,6 +53,9 @@ pub struct Client {
 
 impl Client {
     pub fn disconnect(&mut self) {
+        if self.socket.is_some() {
+            tracing::debug!("Closing WebSocket transport");
+        }
         self.socket = None;
     }
 
@@ -62,12 +65,19 @@ impl Client {
             return std::future::pending().await;
         };
         while let Some(message) = socket.next().await {
-            match message.map_err(|_| Failure::Connection)? {
+            match message.map_err(|error| {
+                tracing::warn!(%error, "Idle WebSocket receive failed");
+                Failure::Connection
+            })? {
                 Message::Ping(_) => socket.flush().await.map_err(|_| Failure::Connection)?,
-                Message::Close(_) => return Err(Failure::Connection),
+                Message::Close(frame) => {
+                    tracing::warn!(code = ?frame.as_ref().map(|f| f.code), "Server closed idle WebSocket");
+                    return Err(Failure::Connection);
+                }
                 _ => {}
             }
         }
+        tracing::warn!("Idle WebSocket stream ended");
         Err(Failure::Connection)
     }
 
@@ -77,6 +87,7 @@ impl Client {
         params: Option<serde_json::Value>,
     ) -> Result<T, Failure> {
         if self.socket.is_none() {
+            tracing::info!("Opening API WebSocket connection");
             let request = ENDPOINT
                 .into_client_request()
                 .map_err(|_| Failure::Connection)?;
@@ -85,18 +96,27 @@ impl Client {
                 request.uri().port_u16().unwrap_or(443),
             ))
             .await
-            .map_err(|_| Failure::Connection)?
+            .map_err(|error| {
+                tracing::warn!(%error, "API DNS lookup failed");
+                Failure::Connection
+            })?
             .collect();
             let stream = TcpStream::connect(addresses.as_slice())
                 .await
-                .map_err(|_| Failure::Connection)?;
+                .map_err(|error| {
+                    tracing::warn!(%error, "API TCP connection failed");
+                    Failure::Connection
+                })?;
             let config = WebSocketConfig::default()
                 .max_message_size(Some(1024 * 1024))
                 .max_frame_size(Some(1024 * 1024));
             self.socket = Some(
                 client_async_tls_with_config(request, stream, Some(config), None)
                     .await
-                    .map_err(|_| Failure::Connection)?
+                    .map_err(|error| {
+                        tracing::warn!(%error, "API TLS or WebSocket handshake failed");
+                        Failure::Connection
+                    })?
                     .0,
             );
             #[derive(Deserialize)]
@@ -110,6 +130,7 @@ impl Client {
             let _: serde_json::Value = self
                 .send("verify", Some(serde_json::json!({"stage":2,"token":token})))
                 .await?;
+            tracing::info!("API connection verified");
         }
         self.send(method, params).await
     }
@@ -121,6 +142,8 @@ impl Client {
     ) -> Result<T, Failure> {
         self.next_id = self.next_id.wrapping_add(1);
         let id = self.next_id.to_string();
+        let started = std::time::Instant::now();
+        tracing::debug!(method, request_id = %id, "Sending API request; payload omitted");
         let mut payload = serde_json::json!({"id":id,"method":method});
         if let Some(params) = params {
             payload["params"] = params;
@@ -129,26 +152,52 @@ impl Client {
         socket
             .send(Message::Text(payload.to_string().into()))
             .await
-            .map_err(|_| Failure::Connection)?;
+            .map_err(|error| {
+                tracing::warn!(method, %error, "WebSocket send failed");
+                Failure::Connection
+            })?;
         while let Some(message) = socket.next().await {
-            match message.map_err(|_| Failure::Connection)? {
+            match message.map_err(|error| {
+                tracing::warn!(method, %error, "WebSocket receive failed");
+                Failure::Connection
+            })? {
                 Message::Text(text) => {
-                    let response: Response =
-                        serde_json::from_str(&text).map_err(|_| Failure::Response)?;
+                    let response: Response = serde_json::from_str(&text).map_err(|error| {
+                        tracing::warn!(
+                            method,
+                            line = error.line(),
+                            column = error.column(),
+                            "Malformed API response; contents omitted"
+                        );
+                        Failure::Response
+                    })?;
                     if response.id.as_ref().and_then(|v| v.as_str()) != Some(&id) {
                         continue;
                     }
                     if response.error.is_some() {
+                        tracing::warn!(method, request_id = %id, "API rejected request; response payload omitted");
                         return Err(Failure::Rejected);
                     }
+                    tracing::debug!(method, request_id = %id, elapsed_ms = started.elapsed().as_millis() as u64,
+                        "API response received");
                     return serde_json::from_value(response.result.ok_or(Failure::Response)?)
-                        .map_err(|_| Failure::Response);
+                        .map_err(|_| {
+                            tracing::warn!(
+                                method,
+                                "API result does not match expected schema; contents omitted"
+                            );
+                            Failure::Response
+                        });
                 }
                 Message::Ping(_) => socket.flush().await.map_err(|_| Failure::Connection)?,
-                Message::Close(_) => return Err(Failure::Connection),
+                Message::Close(frame) => {
+                    tracing::warn!(method, code = ?frame.as_ref().map(|f| f.code), "Server closed WebSocket during request");
+                    return Err(Failure::Connection);
+                }
                 _ => {}
             }
         }
+        tracing::warn!(method, "WebSocket stream ended while awaiting response");
         Err(Failure::Connection)
     }
 }

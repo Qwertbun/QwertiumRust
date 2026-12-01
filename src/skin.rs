@@ -28,6 +28,18 @@ fn decode(bytes: &[u8], slim: bool) -> Result<Model> {
     Model::new(&skin, slim)
 }
 pub async fn fetch(url: &str, slim: bool) -> Result<Model> {
+    tracing::debug!(slim, "Downloading account skin");
+    let result = fetch_inner(url, slim).await;
+    match &result {
+        Ok(_) => tracing::info!("Skin downloaded and model prepared"),
+        Err(error) => {
+            tracing::warn!(%error, "Skin download or decode failed; keeping existing preview")
+        }
+    }
+    result
+}
+
+async fn fetch_inner(url: &str, slim: bool) -> Result<Model> {
     let url = reqwest::Url::parse(url)?;
     ensure!(
         ["http", "https"].contains(&url.scheme()),
@@ -37,13 +49,23 @@ pub async fn fetch(url: &str, slim: bool) -> Result<Model> {
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(12))
         .build()?;
-    let mut response = client.get(url).send().await?.error_for_status()?;
+    let mut response = client
+        .get(url)
+        .send()
+        .await
+        .map_err(reqwest::Error::without_url)?
+        .error_for_status()
+        .map_err(reqwest::Error::without_url)?;
     ensure!(
         response.content_length().unwrap_or(0) <= 4 * 1024 * 1024,
         "Skin image too large"
     );
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await? {
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(reqwest::Error::without_url)?
+    {
         ensure!(
             bytes.len() + chunk.len() <= 4 * 1024 * 1024,
             "Skin image too large"

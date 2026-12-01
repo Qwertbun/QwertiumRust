@@ -13,6 +13,7 @@ pub struct Resolution {
 }
 
 pub async fn inspect(path: &Path, major: u32) -> Result<()> {
+    tracing::trace!(path = %path.display(), expected_major = major, "Inspecting Java version and architecture");
     let mut command = tokio::process::Command::new(path);
     command
         .args(["-XshowSettings:properties", "-version"])
@@ -33,7 +34,10 @@ pub async fn inspect(path: &Path, major: u32) -> Result<()> {
         parts.first()
     }
     .and_then(|s| s.parse::<u32>().ok());
-    ensure!(actual == Some(major), "Incorrect Java major version");
+    ensure!(
+        actual == Some(major),
+        "Expected Java {major}, found {actual:?}"
+    );
     let arch = text
         .lines()
         .find_map(|l| l.trim().strip_prefix("os.arch = "))
@@ -80,9 +84,16 @@ pub async fn ensure(http: &Http, root: &Path, major: u32) -> Result<PathBuf> {
     ensure!((8..=99).contains(&major), "Unsupported Java version");
     http.progress.phase(5);
     let java_root = files::within(root, &format!("java/{major}"))?;
+    tracing::info!(major, "Looking for a compatible installed Java runtime");
     for candidate in find(&java_root)? {
-        if inspect(&candidate, major).await.is_ok() {
-            return Ok(candidate);
+        match inspect(&candidate, major).await {
+            Ok(()) => {
+                tracing::info!(major, path = %candidate.display(), "Using launcher-managed Java");
+                return Ok(candidate);
+            }
+            Err(error) => {
+                tracing::warn!(path = %candidate.display(), %error, "Managed Java is not usable")
+            }
         }
     }
     let mut candidates = Vec::new();
@@ -95,19 +106,43 @@ pub async fn ensure(http: &Http, root: &Path, major: u32) -> Result<PathBuf> {
         candidates.extend(std::env::split_paths(&path).map(|p| p.join(executable())));
     }
     for candidate in candidates {
-        if candidate.is_file() && inspect(&candidate, major).await.is_ok() {
-            return Ok(candidate);
+        if candidate.is_file() {
+            match inspect(&candidate, major).await {
+                Ok(()) => {
+                    tracing::info!(major, path = %candidate.display(), "Using compatible system Java");
+                    return Ok(candidate);
+                }
+                Err(error) => {
+                    tracing::debug!(path = %candidate.display(), %error, "Skipping incompatible system Java")
+                }
+            }
         }
     }
     let mut failures = Vec::new();
-    for provider in ["adoptium", "bellsoft", "azul", "minesouls"] {
+    for candidate in super::java_sources::rank(http, major).await? {
         http.progress.check()?;
-        let result = install(http, root, major, provider, &java_root).await;
+        let provider = candidate.provider;
+        tracing::info!(
+            provider,
+            latency_ms = candidate.latency.as_millis() as u64,
+            major,
+            "Selected lowest-latency remaining Java source"
+        );
+        let result = install(
+            http,
+            root,
+            major,
+            provider,
+            candidate.resolution,
+            &java_root,
+        )
+        .await;
         match result {
             Ok(path) => return Ok(path),
-            Err(_) => {
+            Err(error) => {
+                http.progress.check()?;
                 failures.push(provider);
-                tracing::warn!(provider, "Java provider failed");
+                tracing::warn!(provider, error = %error, "Java installation failed; trying next measured source");
             }
         }
     }
@@ -119,10 +154,9 @@ async fn install(
     root: &Path,
     major: u32,
     provider: &str,
+    resolution: Resolution,
     destination: &Path,
 ) -> Result<PathBuf> {
-    let resolution =
-        tokio::time::timeout(Duration::from_secs(15), resolve(http, major, provider)).await??;
     let url = reqwest::Url::parse(&resolution.url)?;
     let extension = if url.path().ends_with(".tar.gz") {
         "tar.gz"
@@ -130,6 +164,7 @@ async fn install(
         "zip"
     };
     let archive = files::within(root, &format!("java/{major}-{provider}.{extension}"))?;
+    tracing::info!(provider, path = %archive.display(), "Downloading Java archive with checksum verification");
     http.file(
         url,
         &archive,
@@ -147,6 +182,7 @@ async fn install(
     let source = archive.clone();
     let target = temporary.path().to_owned();
     let progress = http.progress.clone();
+    tracing::info!(provider, "Extracting verified Java archive");
     tokio::task::spawn_blocking(move || {
         let _guard = guard;
         if extension == "zip" {
@@ -182,6 +218,7 @@ async fn install(
     std::fs::rename(temporary.path(), destination)?;
     let path = destination.join(relative);
     inspect(&path, major).await?;
+    tracing::info!(provider, major, path = %path.display(), "Java installed and version verified");
     Ok(path)
 }
 

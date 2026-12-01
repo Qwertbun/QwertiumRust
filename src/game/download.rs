@@ -59,25 +59,38 @@ impl Http {
     }
 
     pub async fn bytes(&self, url: Url, limit: usize) -> Result<Vec<u8>> {
+        tracing::debug!(
+            host = url.host_str().unwrap_or(""),
+            path = url.path(),
+            limit,
+            "Fetching metadata or bounded resource"
+        );
         let mut response = self
             .client
             .get(url)
             .timeout(Duration::from_secs(30))
             .send()
-            .await?
-            .error_for_status()?;
+            .await
+            .map_err(reqwest::Error::without_url)?
+            .error_for_status()
+            .map_err(reqwest::Error::without_url)?;
         ensure!(
             response.content_length().unwrap_or(0) <= limit as u64,
             "Response exceeds limit"
         );
         let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await? {
+        while let Some(chunk) = response
+            .chunk()
+            .await
+            .map_err(reqwest::Error::without_url)?
+        {
             ensure!(
                 bytes.len().saturating_add(chunk.len()) <= limit,
                 "Response exceeds limit"
             );
             bytes.extend_from_slice(&chunk);
         }
+        tracing::debug!(bytes = bytes.len(), "Bounded resource received");
         Ok(bytes)
     }
 
@@ -96,7 +109,9 @@ impl Http {
         root: &Path,
     ) -> Result<()> {
         files::valid_hash(checksum.1, checksum.0)?;
+        tracing::debug!(path = %target.display(), algorithm = checksum.0, "Checking cached file");
         if target.is_file() && self.matches(target, checksum.0, checksum.1).await? {
+            tracing::debug!(path = %target.display(), "Cached file checksum valid; download not needed");
             return Ok(());
         }
         let parent = target.parent().context("Missing download directory")?;
@@ -108,6 +123,8 @@ impl Http {
         ));
         let partial = files::within(parent, &format!(".MSRP-Launcher-{identity}.part"))?;
         let mut last = None;
+        tracing::info!(host = url.host_str().unwrap_or(""), path = %target.display(), expected_bytes = ?size,
+            "Downloading missing or changed file");
         for attempt in 0..3 {
             self.progress.check()?;
             let result = self.transfer(url.clone(), &partial, checksum, size).await;
@@ -133,9 +150,14 @@ impl Http {
                     })
                     .await??;
                     tokio::fs::remove_file(&partial).await?;
+                    tracing::info!(path = %target.display(), "File checksum verified and file installed atomically");
                     return Ok(());
                 }
-                Err(error) => last = Some(error),
+                Err(error) => {
+                    tracing::warn!(attempt = attempt + 1, path = %target.display(), error = %error,
+                        "File transfer failed");
+                    last = Some(error);
+                }
             }
             if attempt < 2 {
                 tokio::time::sleep(Duration::from_millis(500 * (attempt + 1))).await;
@@ -155,11 +177,12 @@ impl Http {
             .await
             .map(|m| m.len())
             .unwrap_or(0);
+        tracing::debug!(resume_bytes = offset, "Starting HTTP transfer");
         let mut request = self.client.get(url);
         if offset > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
         }
-        let response = request.send().await?;
+        let response = request.send().await.map_err(reqwest::Error::without_url)?;
         if response.status() == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
             if self.matches(partial, checksum.0, checksum.1).await? {
                 return Ok(());
@@ -167,7 +190,9 @@ impl Http {
             tokio::fs::remove_file(partial).await?;
             anyhow::bail!("Invalid partial download");
         }
-        let response = response.error_for_status()?;
+        let response = response
+            .error_for_status()
+            .map_err(reqwest::Error::without_url)?;
         let append = offset > 0 && response.status() == reqwest::StatusCode::PARTIAL_CONTENT;
         if append {
             let range = response
@@ -193,7 +218,7 @@ impl Http {
         let mut window_bytes = 0u64;
         while let Some(chunk) = stream.next().await {
             self.progress.check()?;
-            let chunk = chunk?;
+            let chunk = chunk.map_err(reqwest::Error::without_url)?;
             loaded += chunk.len() as u64;
             window_bytes += chunk.len() as u64;
             ensure!(
@@ -203,6 +228,12 @@ impl Http {
             output.write_all(&chunk).await?;
             self.progress.bytes(chunk.len() as u64);
             if window.elapsed().as_secs() >= 8 {
+                tracing::debug!(
+                    loaded_bytes = loaded,
+                    bytes_per_second =
+                        (window_bytes as f64 / window.elapsed().as_secs_f64()) as u64,
+                    "HTTP transfer progress"
+                );
                 ensure!(
                     window_bytes as f64 / window.elapsed().as_secs_f64() >= 32_000.0,
                     "Download too slow"

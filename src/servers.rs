@@ -142,6 +142,7 @@ pub fn attach(window: &AppWindow) -> Worker {
         runtime.block_on(async {
             let mut client = Client::default();
             let mut saved = SavedLogins::load(ENDPOINT);
+            if saved.is_err() { tracing::warn!("Saved account storage is unavailable"); }
             publish_account(weak.clone(), &saved, "", if saved.is_ok() { 0 } else { 17 });
             let status_worker=crate::server_status::Worker::new(weak.clone());
             let mut skin_task:Option<tokio::task::JoinHandle<()>>=None;
@@ -151,7 +152,16 @@ pub fn attach(window: &AppWindow) -> Worker {
             let mut client_mods = Vec::new();
             let mut mods_context: Option<(std::path::PathBuf,String)> = None;
             loop {
-                let command=tokio::select!{command=receiver.recv()=>match command{Some(command)=>command,None=>break},_=client.keep_alive()=>{client.disconnect();continue;}};
+                let command=tokio::select!{command=receiver.recv()=>match command{Some(command)=>command,None=>break},result=client.keep_alive()=>{if let Err(failure)=result{tracing::warn!(?failure,"API connection interrupted while idle");}client.disconnect();continue;}};
+                let operation = match &command {
+                    Command::Load => "server list", Command::Profile(_) => "server profile",
+                    Command::Login(..) => "sign in", Command::Restore(_) => "restore saved sign-in",
+                    Command::Forget(_) => "forget saved sign-in", Command::Logout => "sign out",
+                    Command::Cancel => "cancel", Command::Start(_) => "start game",
+                    Command::Mods(_) => "list mods", Command::ToggleMod(..) => "toggle mod",
+                    Command::RefreshStatus => "refresh server status", Command::Shutdown => "shutdown",
+                };
+                tracing::info!(operation, "Launcher operation started");
                 let command = match command {
                     Command::RefreshStatus => {status_worker.refresh(servers.clone());continue;}
                     Command::Start(options) => {
@@ -166,7 +176,7 @@ pub fn attach(window: &AppWindow) -> Worker {
                                 }
                             }
                         } else {Some(Err(anyhow::anyhow!("Select a server and sign in before launching")))};
-                        let (phase,error) = match result {Some(Ok(()))=>(9,String::new()),None=>(11,String::new()),Some(Err(error))=>(10,error.to_string())};
+                        let (phase,error) = match result {Some(Ok(()))=>{tracing::info!("Game launch scenario completed");(9,String::new())},None=>{tracing::info!("Game preparation cancelled");(11,String::new())},Some(Err(error))=>{tracing::error!(error=%error,"Game preparation or launch failed");(10,error.to_string())}};
                         let w=weak.clone();let _=slint::invoke_from_event_loop(move||if let Some(w)=w.upgrade(){w.set_game_busy(false);w.set_servers_busy(false);w.set_game_phase(phase);w.set_game_error(error.clone().into());if phase==9{w.invoke_load_mods();}if !error.is_empty(){crate::interface::error(&w,"Error",&error);}});
                         continue;
                     }
@@ -213,6 +223,8 @@ pub fn attach(window: &AppWindow) -> Worker {
                 }
                 let result = match result {
                     Ok(Loaded::Login(active, stored)) => {
+                        tracing::info!(stored, "Sign-in succeeded");
+                        if !stored { tracing::warn!("Could not save account after sign-in"); }
                         if let Some(url)=active.skin_url.clone(){let weak=weak.clone();let username=active.username.clone();let slim=active.slim;skin_task=Some(tokio::spawn(async move{if let Ok(buffer)=crate::skin::fetch(&url,slim).await{let _=slint::invoke_from_event_loop(move||if let Some(w)=weak.upgrade(){if w.get_username().as_str()==username{buffer.install(&w);}});}}));}
                         session = Some(active); Ok(Loaded::LoginStatus(stored,matches!(command,Command::Restore(_)))) },
                     Err(failure) => { client.disconnect(); session = None; Err(failure) },
@@ -454,7 +466,7 @@ fn publish_account(
 
 fn publish(window: slint::Weak<AppWindow>, result: Result<Loaded, Failure>) {
     if let Err(failure) = &result {
-        tracing::info!(?failure, "Launcher request finished");
+        tracing::warn!(?failure, "Launcher request failed or was cancelled");
     }
     let _ = slint::invoke_from_event_loop(move || {
         let Some(window) = window.upgrade() else {

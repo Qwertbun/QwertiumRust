@@ -8,7 +8,7 @@ use std::{
 };
 
 use atomicwrites::{AllowOverwrite, AtomicFile, DisallowOverwrite};
-use directories::ProjectDirs;
+use directories::{BaseDirs, ProjectDirs};
 use serde::{Deserialize, Serialize};
 use slint::ComponentHandle;
 use sysinfo::{MemoryRefreshKind, RefreshKind, System};
@@ -252,8 +252,13 @@ fn init_logging() -> Option<WorkerGuard> {
 }
 
 fn default_game_directory() -> Option<PathBuf> {
-    ProjectDirs::from("com", "Qwertium", "Qwertium")
-        .map(|directories| directories.data_local_dir().join("game"))
+    let directories = BaseDirs::new()?;
+    let home = directories.home_dir();
+    if cfg!(target_os = "macos") {
+        Some(home.join("Library/Application Support/.MSRp-launcher"))
+    } else {
+        Some(home.join(".MSRp-launcher"))
+    }
 }
 
 fn main() -> Result<(), slint::PlatformError> {

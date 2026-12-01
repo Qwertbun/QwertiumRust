@@ -8,6 +8,21 @@ import sys
 import tempfile
 
 
+def rename_windows_installer(output: Path, channel: str):
+    installer, = output.glob("*-Setup.exe")
+    name = "MSRP-Launcher-Setup.exe"
+    destination = output / name
+    if destination.exists():
+        raise FileExistsError(destination)
+    manifest = output / f"assets.{channel}.json"
+    assets = json.loads(manifest.read_text(encoding="utf-8"))
+    for asset in assets:
+        if asset["RelativeFileName"] == installer.name:
+            asset["RelativeFileName"] = name
+    installer.rename(destination)
+    manifest.write_text(json.dumps(assets, indent=2) + "\n", encoding="utf-8")
+
+
 def main():
     root = Path(__file__).resolve().parents[1]
     private = os.environ.get("QWERTIUM_RELEASE_PRIVATE_KEY", "")
@@ -54,6 +69,8 @@ def main():
                         "--delta", "None", *appearance], check=True)
     if not (output / f"releases.{channel}.json").is_file():
         sys.exit("Velopack did not produce the expected channel")
+    if "windows" in host:
+        rename_windows_installer(output, channel)
     subprocess.run([sys.executable, str(root / "packaging" / "sign-feed.py"), str(output), channel], check=True)
     if "GITHUB_OUTPUT" in os.environ:
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:

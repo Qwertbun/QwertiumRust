@@ -275,11 +275,7 @@ fn verify(profile: &Profile, path: &str, watch: bool) -> bool {
         || (!watch
             && (files::matches(path, "mods")
                 || profile.update.iter().any(|e| files::matches(path, e))));
-    included
-        && !profile
-            .update_exclusions
-            .iter()
-            .any(|e| files::matches(path, e))
+    included && !excluded(profile, path)
 }
 
 pub fn disabled(path: &Path) -> bool {
@@ -347,6 +343,15 @@ async fn sync(
     Ok(())
 }
 
+pub(super) fn excluded(profile: &Profile, path: &str) -> bool {
+    // Figura avatars are user projects even when the profile manages all of figura.
+    files::matches(path, "figura/avatars")
+        || profile
+            .update_exclusions
+            .iter()
+            .any(|e| files::matches(path, e))
+}
+
 fn quarantine_unknown(
     root: &Path,
     client: &Path,
@@ -377,12 +382,7 @@ fn quarantine_unknown(
                 .to_string_lossy()
                 .replace('\\', "/");
             let path = files::within(client, &rel)?;
-            if !seen.insert(path.clone())
-                || profile
-                    .update_exclusions
-                    .iter()
-                    .any(|e| files::matches(&rel, e))
-            {
+            if !seen.insert(path.clone()) || excluded(profile, &rel) {
                 continue;
             }
             if path.is_dir() {

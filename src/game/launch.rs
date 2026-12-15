@@ -253,7 +253,7 @@ pub async fn run(
                     if path.to_string_lossy().ends_with(".disable"){continue;}
                     let relative=path.strip_prefix(client).ok().map(|p|p.to_string_lossy().replace('\\',"/"));
                     let included=expected.contains_key(&path)||relative.as_ref().is_some_and(|p|profile.update_verify.iter().any(|e|files::matches(p,e)));
-                    let excluded=relative.as_ref().is_some_and(|p|profile.update_exclusions.iter().any(|e|files::matches(p,e)));
+                    let excluded=relative.as_ref().is_some_and(|p|super::update::excluded(profile,p));
                     if !included||excluded||path.is_dir(){continue;}
                     let valid=expected.get(&path).is_some_and(|sha1|files::hash(&path,"sha1").is_ok_and(|actual|actual.eq_ignore_ascii_case(sha1)));
                     if !valid{child.kill().await?;anyhow::bail!("Protected game file changed; game stopped");}

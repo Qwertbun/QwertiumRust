@@ -351,3 +351,9 @@ msgstr "🎮 {}"
 
 msgid "Enable only if you understand the security risks."
 msgstr "⚠"
+
+msgid "Alternative connection"
+msgstr "Alternative connection"
+
+msgid "Use the Mine Souls proxy for the launcher, game and mods."
+msgstr "Use the Mine Souls proxy for the launcher, game and mods."

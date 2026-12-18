@@ -22,6 +22,7 @@ enum Command {
     Mods(crate::game::Options),
     ToggleMod(crate::game::Options, usize),
     RefreshStatus,
+    RouteChanged,
     Shutdown,
 }
 
@@ -159,10 +160,16 @@ pub fn attach(window: &AppWindow) -> Worker {
                     Command::Forget(_) => "forget saved sign-in", Command::Logout => "sign out",
                     Command::Cancel => "cancel", Command::Start(_) => "start game",
                     Command::Mods(_) => "list mods", Command::ToggleMod(..) => "toggle mod",
-                    Command::RefreshStatus => "refresh server status", Command::Shutdown => "shutdown",
+                    Command::RouteChanged => "change connection", Command::RefreshStatus => "refresh server status", Command::Shutdown => "shutdown",
                 };
                 tracing::info!(operation, "Launcher operation started");
                 let command = match command {
+                    Command::RouteChanged => {
+                        client.disconnect();
+                        if let Some(task) = skin_task.take() {task.abort();}
+                        status_worker.refresh(servers.clone());
+                        continue;
+                    }
                     Command::RefreshStatus => {status_worker.refresh(servers.clone());continue;}
                     Command::Start(options) => {
                         let progress = crate::game::Progress::new(weak.clone());
@@ -239,6 +246,10 @@ pub fn attach(window: &AppWindow) -> Worker {
     });
     let tx = sender.clone();
     let weak = window.as_weak();
+    let route_tx = sender.clone();
+    window.on_route_changed(move || {
+        let _ = route_tx.send(Command::RouteChanged);
+    });
     window.on_sign_in(move || {
         if let Some(w) = ready(&weak, 11) {
             let credentials =

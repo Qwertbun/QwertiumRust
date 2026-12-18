@@ -27,6 +27,9 @@ export component AppWindow inherits Window {
     callback choose_game_directory();
     callback memory_changed(int);
     callback auto_connect_changed(bool);
+    in-out property <bool> alternative_connection: false;
+    callback alternative_connection_changed(bool);
+    callback route_changed();
     callback language_changed(string);
     in property <[string]> servers;
     in property <bool> servers_busy: false;
@@ -160,7 +163,7 @@ export component AppWindow inherits Window {
                 Rectangle { width: 25px; height: 30px; background: transparent; Image { y: 2.5px; width: 25px; height: 25px; source: root.skin-head; image-fit: contain; image-rendering: pixelated; } }
                 Text { text: root.username; color: #fff; vertical-alignment: center; }
             }
-            if root.page != 4 && (root.authenticated || root.page == 1): IconAction { icon: @image-url("../assets/icons/settings.svg"); label: @tr("Settings"); enabled: !root.servers_busy && !root.import_busy; clicked => { root.previous-page = root.page; root.page = 4; } }
+            if root.page != 4: IconAction { icon: @image-url("../assets/icons/settings.svg"); label: @tr("Settings"); enabled: !root.servers_busy && !root.import_busy; clicked => { root.previous-page = root.page; root.page = 4; } }
             IconAction { icon: @image-url("../assets/icons/hide.svg"); label: @tr("Minimize"); clicked => { root.minimize-window(); } }
             IconAction { icon: @image-url("../assets/icons/close.svg"); label: @tr("Close"); danger: true; enabled: !root.cache-busy; clicked => { root.close-window(); } }
         }
@@ -305,6 +308,8 @@ export component AppWindow inherits Window {
             VerticalLayout { spacing: 9px; padding-right: 20px;
                 Text { text: @tr("Language"); color: #fff; font-size: 14px; }
                 LanguageSelect { width: 260px; height: 36px; choices: ["Русский","English","Қазақша","Українська","Беларуская","Древнерусский","Wingdings"]; current-index: root.language_index; enabled: !root.import_busy; selected(value) => { root.language_changed(value); } }
+                Toggle { text: @tr("Alternative connection"); checked <=> root.alternative_connection; enabled: !root.import_busy && !root.servers_busy && !root.game_busy; toggled(value) => { root.alternative_connection_changed(value); } }
+                Text { text: @tr("Use the Mine Souls proxy for the launcher, game and mods."); color: #ffffffb8; font-size: 12px; wrap: word-wrap; }
                 Toggle { text: @tr("Fullscreen game"); checked <=> root.game_full_screen; enabled: !root.import_busy; toggled(value) => { root.game_preferences_changed(); } }
                 Toggle { text: @tr("Game debug mode"); checked <=> root.start_debug; enabled: !root.import_busy; toggled(value) => { root.game_preferences_changed(); } }
                 Toggle { text: @tr("Automatic server login"); checked <=> root.auto_connect; enabled: !root.import_busy; toggled(value) => { root.auto_connect_changed(value); } }

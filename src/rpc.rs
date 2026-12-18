@@ -92,7 +92,7 @@ impl Client {
                 .into_client_request()
                 .map_err(|_| Failure::Connection)?;
             let addresses: Vec<_> = tokio::net::lookup_host((
-                request.uri().host().ok_or(Failure::Connection)?,
+                crate::route::destination(request.uri().host().ok_or(Failure::Connection)?),
                 request.uri().port_u16().unwrap_or(443),
             ))
             .await

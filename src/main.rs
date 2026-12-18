@@ -22,6 +22,7 @@ mod interface;
 mod legacy;
 mod logging;
 pub mod profile;
+mod route;
 mod rpc;
 mod server_status;
 mod servers;
@@ -47,6 +48,8 @@ struct Settings {
     memory: u32,
     #[serde(default)]
     auto_connect: bool,
+    #[serde(default)]
+    alternative_connection: bool,
     #[serde(default = "default_language")]
     language: String,
 }
@@ -55,6 +58,7 @@ enum SettingsUpdate {
     RememberLogin(bool),
     Memory(u32),
     AutoConnect(bool),
+    AlternativeConnection(bool),
     Language(String),
     Import(PathBuf, bool),
     GamePreferences(bool, bool, bool),
@@ -89,6 +93,7 @@ impl Default for Settings {
             game_directory: None,
             memory: default_memory(),
             auto_connect: false,
+            alternative_connection: false,
             language: default_language(),
         }
     }
@@ -268,7 +273,10 @@ fn main() -> Result<(), slint::PlatformError> {
     logging::attach_parent_console();
     velopack::VelopackApp::build().run();
     let _log_guards = logging::init();
-    let pending_update = updates::start();
+    let initial = Settings::load();
+    route::set(initial.alternative_connection);
+    let settings = Arc::new(Mutex::new(initial));
+    let (wake_updates, pending_update) = updates::start();
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
         os = std::env::consts::OS,
@@ -285,11 +293,12 @@ fn main() -> Result<(), slint::PlatformError> {
 
     interface::attach(&window);
     let _servers = servers::attach(&window);
-    let settings = Arc::new(Mutex::new(Settings::load()));
+
     if let Ok(current) = settings.lock() {
         window.set_game_full_screen(current.full_screen);
         window.set_start_debug(current.start_debug);
         window.set_turbo_mode(current.turbo_mode);
+        window.set_alternative_connection(current.alternative_connection);
         window.set_remember_login(current.remember_login);
     }
     let initial_language = settings
@@ -400,6 +409,9 @@ fn main() -> Result<(), slint::PlatformError> {
                         SettingsUpdate::RememberLogin(value) => current.remember_login = value,
                         SettingsUpdate::Memory(memory) => current.memory = memory,
                         SettingsUpdate::AutoConnect(enabled) => current.auto_connect = enabled,
+                        SettingsUpdate::AlternativeConnection(enabled) => {
+                            current.alternative_connection = enabled
+                        }
                         SettingsUpdate::Language(language) => current.language = language,
                         SettingsUpdate::Import(..) => unreachable!(),
                         SettingsUpdate::GamePreferences(full_screen, start_debug, turbo_mode) => {
@@ -479,6 +491,16 @@ fn main() -> Result<(), slint::PlatformError> {
         let _ = settings_tx_for_memory.send(SettingsUpdate::Memory(memory));
     });
 
+    let route_tx = settings_tx.clone();
+    let weak = window.as_weak();
+    window.on_alternative_connection_changed(move |enabled| {
+        route::set(enabled);
+        let _ = route_tx.send(SettingsUpdate::AlternativeConnection(enabled));
+        let _ = wake_updates.try_send(());
+        if let Some(w) = weak.upgrade() {
+            w.invoke_route_changed();
+        }
+    });
     let settings_tx_for_auto_connect = settings_tx.clone();
     window.on_auto_connect_changed(move |enabled| {
         let _ = settings_tx_for_auto_connect.send(SettingsUpdate::AutoConnect(enabled));

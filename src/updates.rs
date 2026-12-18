@@ -37,7 +37,6 @@ struct Release {
 }
 
 struct SignedSource {
-    inner: HttpSource,
     key: PublicKey,
 }
 
@@ -50,7 +49,7 @@ impl SignedSource {
                     .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
             "Invalid release channel"
         );
-        let client = reqwest::blocking::Client::builder()
+        let client = crate::route::blocking(reqwest::blocking::Client::builder())
             .timeout(Duration::from_secs(20))
             .build()?;
         let mut bytes = Vec::new();
@@ -103,7 +102,25 @@ impl UpdateSource for SignedSource {
         path: &Path,
         progress: Option<Sender<i16>>,
     ) -> Result<(), velopack::Error> {
-        self.inner.download_release_entry(asset, path, progress)
+        if !crate::route::enabled() {
+            return HttpSource::new(BASE).download_release_entry(asset, path, progress);
+        }
+        let download = || -> Result<()> {
+            let client = crate::route::blocking(reqwest::blocking::Client::builder())
+                .connect_timeout(Duration::from_secs(15))
+                .timeout(Duration::from_secs(900))
+                .build()?;
+            let mut response = client
+                .get(format!("{BASE}/{}", asset.FileName))
+                .send()?
+                .error_for_status()?
+                .take(asset.Size.saturating_add(1));
+            let mut output = File::create(path)?;
+            let bytes = std::io::copy(&mut response, &mut output)?;
+            ensure!(bytes == asset.Size, "Release size mismatch");
+            Ok(())
+        };
+        download().map_err(|e| std::io::Error::other(e.to_string()).into())
     }
 }
 
@@ -144,21 +161,19 @@ fn verify_download(asset: &VelopackAsset) -> Result<()> {
     Ok(())
 }
 
-pub fn start() -> Receiver<UpdateInfo> {
+pub fn start() -> (mpsc::SyncSender<()>, Receiver<UpdateInfo>) {
+    let (wake, changes) = mpsc::sync_channel(1);
     let (sender, receiver) = mpsc::sync_channel(1);
     let Some(key) = KEY else {
         tracing::debug!("Automatic update checks disabled: build has no release verification key");
-        return receiver;
+        return (wake, receiver);
     };
     thread::spawn(move || {
         let Ok(key) = PublicKey::from_public_key_pem(key) else {
             tracing::error!("Invalid release verification key");
             return;
         };
-        let source = SignedSource {
-            inner: HttpSource::new(BASE),
-            key,
-        };
+        let source = SignedSource { key };
         let Ok(manager) = UpdateManager::new(source, None, None) else {
             tracing::debug!("Automatic updater unavailable outside a packaged installation");
             return;
@@ -176,10 +191,15 @@ pub fn start() -> Receiver<UpdateInfo> {
                 next_check_hours = 4,
                 "Waiting for next launcher update check"
             );
-            thread::sleep(Duration::from_secs(4 * 3600));
+            if matches!(
+                changes.recv_timeout(Duration::from_secs(4 * 3600)),
+                Err(mpsc::RecvTimeoutError::Disconnected)
+            ) {
+                break;
+            }
         }
     });
-    receiver
+    (wake, receiver)
 }
 
 pub fn apply_on_exit(receiver: Receiver<UpdateInfo>) {

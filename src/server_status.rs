@@ -124,7 +124,8 @@ async fn ping(server: &Server) -> anyhow::Result<(usize, usize)> {
             )
         }
     };
-    let mut socket = tokio::net::TcpStream::connect((host.as_str(), port)).await?;
+    let mut socket =
+        tokio::net::TcpStream::connect((crate::route::destination(&host), port)).await?;
     let status = craftping::tokio::ping(
         &mut socket,
         &host,

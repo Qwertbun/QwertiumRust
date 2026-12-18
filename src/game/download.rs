@@ -31,7 +31,7 @@ impl Http {
     }
     pub fn new(progress: Arc<Progress>) -> Result<Self> {
         Ok(Self {
-            client: Client::builder()
+            client: crate::route::http(Client::builder())
                 .connect_timeout(Duration::from_secs(15))
                 .read_timeout(Duration::from_secs(30))
                 .user_agent("MSRP-Launcher/0.1")

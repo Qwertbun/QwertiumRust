@@ -45,7 +45,7 @@ async fn fetch_inner(url: &str, slim: bool) -> Result<Model> {
         ["http", "https"].contains(&url.scheme()),
         "Unsupported skin URL"
     );
-    let client = reqwest::Client::builder()
+    let client = crate::route::http(reqwest::Client::builder())
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(12))
         .build()?;

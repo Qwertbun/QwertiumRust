@@ -169,9 +169,20 @@ pub async fn run(
     tracked: Vec<Tracked>,
     progress: Arc<Progress>,
 ) -> Result<()> {
-    let args = arguments(
+    let mut args = arguments(
         root, client, natives, profile, libraries, server, session, options,
     )?;
+    // Install before authlib so its first HTTPS request uses the same route.
+    let agent = crate::route::enabled()
+        .then(|| crate::route::java_agent(root))
+        .transpose()?;
+    if let Some(jar) = &agent {
+        ensure!(
+            profile.java_version >= 17,
+            "Alternative connection requires Java 17+"
+        );
+        args.jvm.insert(0, crate::route::agent_arg(jar.path()));
+    }
     let (events, mut receiver) = tokio::sync::mpsc::unbounded_channel();
     let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
         let _ = events.send(event);

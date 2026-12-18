@@ -352,8 +352,14 @@ msgstr "🎮 {}"
 msgid "Enable only if you understand the security risks."
 msgstr "⚠"
 
+msgid "Retry"
+msgstr "↻"
+
 msgid "Alternative connection"
 msgstr "Alternative connection"
 
 msgid "Use the Mine Souls proxy for the launcher, game and mods."
 msgstr "Use the Mine Souls proxy for the launcher, game and mods."
+
+msgid "Client mods will appear the next time you join the server."
+msgstr "Client mods will appear the next time you join the server."

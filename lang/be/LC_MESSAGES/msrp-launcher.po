@@ -352,8 +352,14 @@ msgstr "🎮 Переключено на аккаунт {}"
 msgid "Enable only if you understand the security risks."
 msgstr "Уключайце толькі калі разумееце рызыкі бяспекі"
 
+msgid "Retry"
+msgstr "Паўтарыць"
+
 msgid "Alternative connection"
 msgstr "Альтэрнатыўнае злучэнне"
 
 msgid "Use the Mine Souls proxy for the launcher, game and mods."
 msgstr "Падключаць лаўнчар, гульню і моды да сэрвісаў Mine Souls праз проксі."
+
+msgid "Client mods will appear the next time you join the server."
+msgstr "Кліенцкія моды з’явяцца пры наступным уваходзе на сервер."

@@ -352,8 +352,14 @@ msgstr "🎮 Switched to account {}"
 msgid "Enable only if you understand the security risks."
 msgstr "Enable only if you understand the security risks"
 
+msgid "Retry"
+msgstr "Retry"
+
 msgid "Alternative connection"
 msgstr "Alternative connection"
 
 msgid "Use the Mine Souls proxy for the launcher, game and mods."
 msgstr "Use the Mine Souls proxy for the launcher, game and mods."
+
+msgid "Client mods will appear the next time you join the server."
+msgstr "Client mods will appear the next time you join the server."

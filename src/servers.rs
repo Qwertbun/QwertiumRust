@@ -15,6 +15,7 @@ enum Command {
     Profile(usize),
     Login(Credentials, bool),
     Restore(usize),
+    RetryLogin(bool),
     Forget(usize),
     Logout,
     Cancel,
@@ -137,7 +138,7 @@ pub fn attach(window: &AppWindow) -> Worker {
             .enable_all()
             .build()
         else {
-            publish(weak, Err(Failure::Connection));
+            publish(weak, Err(Failure::Connection), false);
             return;
         };
         runtime.block_on(async {
@@ -152,9 +153,18 @@ pub fn attach(window: &AppWindow) -> Worker {
             let mut _selection: Option<(Server, Box<Profile>)> = None;
             let mut client_mods = Vec::new();
             let mut mods_context: Option<(std::path::PathBuf,String)> = None;
+            let mut pending_login = None;
             loop {
                 let command=tokio::select!{command=receiver.recv()=>match command{Some(command)=>command,None=>break},result=client.keep_alive()=>{if let Err(failure)=result{tracing::warn!(?failure,"API connection interrupted while idle");}client.disconnect();continue;}};
+                let command = match command {
+                    Command::RetryLogin(retry) => match pending_login.take() {
+                        Some(previous) if retry => previous,
+                        _ => continue,
+                    },
+                    other => other,
+                };
                 let operation = match &command {
+                    Command::RetryLogin(_) => unreachable!(),
                     Command::Load => "server list", Command::Profile(_) => "server profile",
                     Command::Login(..) => "sign in", Command::Restore(_) => "restore saved sign-in",
                     Command::Forget(_) => "forget saved sign-in", Command::Logout => "sign out",
@@ -192,14 +202,18 @@ pub fn attach(window: &AppWindow) -> Worker {
                         let operation=async {
                             let (_,profile)=_selection.as_ref().ok_or_else(||anyhow::anyhow!("Select a server"))?;
                             let root=crate::storage::existing_layout(&options.root)?;
+                            if toggle.is_none() && crate::game::mods::first_install(&root,&profile.client_dir)? {
+                                return Ok((Vec::new(),true));
+                            }
                             let http=crate::game::download::Http::new(crate::game::Progress::new(weak.clone()))?;
                             if let Some(index)=toggle {anyhow::ensure!(mods_context.as_ref()==Some(&(options.root.clone(),profile.uuid.clone())),"Refresh client mods after changing the game directory");let modification=client_mods.get(index).ok_or_else(||anyhow::anyhow!("Select a mod"))?;crate::game::mods::toggle(&root,&profile.client_dir,modification)?;}
-                            crate::game::mods::list(&http,&root,&profile.client_dir).await
+                            crate::game::mods::list(&http,&root,&profile.client_dir).await.map(|mods|(mods,false))
                         };
                         let result=tokio::select!{result=operation=>result, command=receiver.recv()=>{if matches!(command,None|Some(Command::Shutdown)){break;}Err(anyhow::anyhow!("Mod operation cancelled"))}};
-                        let (rows,error)=match result {Ok(mods)=>{let rows=mods.iter().map(|m|format!("{} · {}",if m.enabled{"✓"}else{"○"},m.name).into()).collect::<Vec<slint::SharedString>>();client_mods=mods;mods_context=_selection.as_ref().map(|(_,p)|(options.root.clone(),p.uuid.clone()));(rows,String::new())},Err(e)=>(Vec::new(),e.to_string())};
+                        let first_install=matches!(&result, Ok((_,true)));
+                        let (rows,error)=match result {Ok((mods,_))=>{let rows=mods.iter().map(|m|format!("{} · {}",if m.enabled{"✓"}else{"○"},m.name).into()).collect::<Vec<slint::SharedString>>();client_mods=mods;mods_context=_selection.as_ref().map(|(_,p)|(options.root.clone(),p.uuid.clone()));(rows,String::new())},Err(e)=>{client_mods.clear();mods_context=None;(Vec::new(),e.to_string())}};
                         let client_mod_cards:Vec<crate::ModCard>=client_mods.iter().map(|m|crate::ModCard{name:m.name.as_str().into(),description:m.description.as_str().into(),filename:m.file.as_str().into(),enabled:m.enabled}).collect();
-                        let w=weak.clone();let _=slint::invoke_from_event_loop(move||if let Some(w)=w.upgrade(){w.set_servers_busy(false);w.set_mod_cards(ModelRc::new(VecModel::from(client_mod_cards)));w.set_client_mods(ModelRc::new(VecModel::from(rows)));w.set_game_error(error.clone().into());if !error.is_empty(){crate::interface::error(&w,"Error",&error);}});
+                        let w=weak.clone();let _=slint::invoke_from_event_loop(move||if let Some(w)=w.upgrade(){w.set_servers_busy(false);w.set_mods_first_install(first_install);w.set_mod_cards(ModelRc::new(VecModel::from(client_mod_cards)));w.set_client_mods(ModelRc::new(VecModel::from(rows)));w.set_game_error(error.clone().into());if !error.is_empty(){crate::interface::error(&w,"Error",&error);}});
                         continue;
                     }
                     other=>other,
@@ -239,7 +253,11 @@ pub fn attach(window: &AppWindow) -> Worker {
                 };
                 if matches!(result, Ok(Loaded::Logout)) { servers.clear(); }
                 publish_account(weak.clone(), &saved, session.as_ref().map(|s|s.username.as_str()).unwrap_or(""), -1);
-                publish(weak.clone(), result);
+                pending_login = match (&result, command) {
+                    (Err(Failure::Connection | Failure::Timeout), login @ (Command::Login(..) | Command::Restore(_))) => Some(login),
+                    _ => None,
+                };
+                publish(weak.clone(), result, pending_login.is_some());
             }
         });
         runtime.shutdown_timeout(Duration::from_secs(1));
@@ -249,6 +267,17 @@ pub fn attach(window: &AppWindow) -> Worker {
     let route_tx = sender.clone();
     window.on_route_changed(move || {
         let _ = route_tx.send(Command::RouteChanged);
+    });
+    let retry_tx = sender.clone();
+    let retry_window = window.as_weak();
+    window.on_retry_login(move |retry| {
+        if retry {
+            if let Some(w) = ready(&retry_window, 11) {
+                send(&retry_tx, Command::RetryLogin(true), &w);
+            }
+        } else {
+            let _ = retry_tx.send(Command::RetryLogin(false));
+        }
     });
     window.on_sign_in(move || {
         if let Some(w) = ready(&weak, 11) {
@@ -400,6 +429,7 @@ fn clear_selection(window: &AppWindow) {
     window.set_profile_java(0);
     window.set_selected_index(-1);
     window.set_mod_cards(ModelRc::new(VecModel::default()));
+    window.set_mods_first_install(false);
     window.set_client_mods(ModelRc::new(VecModel::default()));
 }
 
@@ -475,7 +505,7 @@ fn publish_account(
     });
 }
 
-fn publish(window: slint::Weak<AppWindow>, result: Result<Loaded, Failure>) {
+fn publish(window: slint::Weak<AppWindow>, result: Result<Loaded, Failure>, retry_login: bool) {
     if let Err(failure) = &result {
         tracing::warn!(?failure, "Launcher request failed or was cancelled");
     }
@@ -567,6 +597,9 @@ fn publish(window: slint::Weak<AppWindow>, result: Result<Loaded, Failure>) {
                         "Error",
                         window.get_request_message().as_str(),
                     );
+                    if retry_login {
+                        window.set_dialog_action(3);
+                    }
                 }
             }
         }

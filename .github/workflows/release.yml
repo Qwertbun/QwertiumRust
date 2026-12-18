@@ -30,6 +30,7 @@ jobs:
       - name: Build, pack, and sign
         id: release
         env:
+          MSRP_CRASH_DESK_INGEST_TOKEN: ${{ secrets.MSRP_CRASH_DESK_INGEST_TOKEN }}
           MSRP_RELEASE_PRIVATE_KEY: ${{ secrets.QWERTIUM_RELEASE_PRIVATE_KEY }}
         run: python packaging/release.py
       - name: Publish to launcher server

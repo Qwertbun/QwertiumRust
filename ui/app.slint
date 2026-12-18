@@ -50,6 +50,7 @@ export component AppWindow inherits Window {
     in property <[string]> saved_logins;
     in-out property <int> saved_index: 0;
     callback sign_in();
+    callback retry-login(bool);
     callback restore_session(int);
     callback forget_session(int);
     callback sign_out();
@@ -65,6 +66,7 @@ export component AppWindow inherits Window {
     in property <string> game_progress;
     in property <string> game_error;
     in property <string> game_log;
+    in property <bool> mods_first_install: false;
     in property <[string]> client_mods;
     callback start_game();
     callback stop_game();
@@ -268,7 +270,7 @@ export component AppWindow inherits Window {
                     Text { x: 12px; y: 64px; width: parent.width - 180px; text: modification.filename; color: #dedede; font-family: "monospace"; font-size: 12px; overflow: elide; }
                     Toggle { x: parent.width - 142px; y: 32px; width: 130px; text: modification.enabled ? @tr("Enabled") : @tr("Disabled"); active-color: #4caf50; checked: modification.enabled; enabled: !root.servers_busy; toggled(value) => { root.toggle_mod(index); } }
                 }
-                if root.mod-cards.length == 0: Text { text: root.servers_busy ? @tr("Loading…") : @tr("No optional client mods installed"); color: #ccc; }
+                if root.mod-cards.length == 0: Text { text: root.servers_busy ? @tr("Loading…") : root.mods_first_install ? @tr("Client mods will appear the next time you join the server.") : @tr("No optional client mods installed"); wrap: word-wrap; color: #ccc; }
             }
         }
         if root.start_debug && root.game_phase > 0: Rectangle {
@@ -356,13 +358,23 @@ export component AppWindow inherits Window {
     if root.dialog-open: Rectangle {
         background: #00000099;
         TouchArea { }
-        Rectangle { x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; width: root.dialog-title == "Success" ? 300px : 460px; height: 210px; border-radius: 10px; background: #191919cc; backdrop-blur: 10px; border-width: 1px; border-color: #ffffff26;
+        Rectangle { x: (parent.width - self.width)/2; y: (parent.height - self.height)/2; width: root.dialog-title == "Success" ? 300px : 460px; height: root.dialog-action == 3 ? 250px : 210px; border-radius: 10px; background: #191919cc; backdrop-blur: 10px; border-width: 1px; border-color: #ffffff26;
             VerticalLayout { padding: 24px; spacing: 14px;
                 Text { text: root.dialog-title == "Error" ? @tr("Error") : root.dialog-title == "Cache" ? @tr("Launcher cache") : root.dialog-title == "Success" ? @tr("Success") : root.dialog-title; color: #fff; font-size: 24px; horizontal-alignment: center; wrap: word-wrap; }
                 Text { text: root.dialog-title == "Success" ? @tr("Switched to account {}",root.username) : root.dialog-message == "Could not open game directory" ? @tr("Could not open game directory") : root.dialog-message == "Could not open link" ? @tr("Could not open link") : root.dialog-message == "Game data moved to backup. Settings and saved accounts were kept." ? @tr("Game data moved to backup. Settings and saved accounts were kept.") : root.dialog-message; color: #ddd; wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center; vertical-stretch: 1; }
+                if root.dialog-action == 3: Toggle {
+                    text: @tr("Alternative connection");
+                    checked <=> root.alternative_connection;
+                    toggled(value) => { root.alternative_connection_changed(value); }
+                }
                 HorizontalLayout { spacing: 12px; alignment: center;
-                    if root.dialog-action != 0: Action { width: 98px; height: 42px; text: @tr("Cancel"); clicked => { root.dialog-open = false; root.dialog-action = 0; } }
-                    Action { width: 98px; height: 42px; radius: 12px; text: @tr("OK"); primary: true; clicked => { root.dialog-open = false; if root.dialog-action == 1 { root.forget_session(root.pending-session); } else if root.dialog-action == 2 { root.clear-cache(); } root.dialog-action = 0; } }
+                    if root.dialog-action == 3: Action {
+                        width: 148px; height: 42px; radius: 12px; primary: true; text: @tr("Retry");
+                        enabled: !root.servers_busy && !root.cache-busy;
+                        clicked => { root.dialog-open = false; root.dialog-action = 0; root.retry-login(true); }
+                    }
+                    if root.dialog-action != 0 && root.dialog-action != 3: Action { width: 98px; height: 42px; text: @tr("Cancel"); clicked => { root.dialog-open = false; root.dialog-action = 0; } }
+                    Action { width: 98px; height: 42px; radius: 12px; text: @tr("OK"); primary: root.dialog-action != 3; clicked => { root.dialog-open = false; if root.dialog-action == 3 { root.retry-login(false); } else if root.dialog-action == 1 { root.forget_session(root.pending-session); } else if root.dialog-action == 2 { root.clear-cache(); } root.dialog-action = 0; } }
                 }
             }
         }

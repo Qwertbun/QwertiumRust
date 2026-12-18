@@ -235,6 +235,7 @@ pub async fn run(
     command.args(&args.game);
     tracing::info!(java = %java.display(), working_directory = %client.display(),
         "Starting Minecraft; command arguments omitted to protect session secrets");
+    let started = std::time::SystemTime::now();
     let mut child = command.spawn().context("Could not start Java")?;
     tracing::info!(pid = ?child.id(), "Minecraft process started");
     let stdout = child.stdout.take().context("Missing game output")?;
@@ -256,7 +257,15 @@ pub async fn run(
     progress.phase(8);
     let result = loop {
         tokio::select! {
-            status=child.wait()=>{let status=status?;break if status.success(){Ok(())}else{Err(anyhow::anyhow!("Game exited with code {}",status.code().map(|n|n.to_string()).unwrap_or_else(||"signal".into())))};}
+            status = child.wait() => {
+                let status = status?;
+                if status.success() { break Ok(()); }
+                if let Some(code) = status.code() {
+                    super::crash::report(client, started, session, &profile.version);
+                    break Err(anyhow::anyhow!("Game exited with code {code}"));
+                }
+                break Err(anyhow::anyhow!("Game exited with code signal"));
+            }
             event=receiver.recv()=>{
                 let event=event.context("File monitor stopped")??;
                 if event.kind.is_access(){continue;}

@@ -45,6 +45,28 @@ fn normalized(name: &str) -> String {
         .collect()
 }
 
+/// A downloaded client may legitimately have no optional mods.
+pub fn first_install(root: &Path, client: &str) -> Result<bool> {
+    let directory = files::within(&root.join("clients"), client)?;
+    let mods = files::within(&directory, "mods")?;
+    if files::within(&directory, "logs/latest.log")?.is_file() {
+        return Ok(false);
+    }
+    if !mods.try_exists()? {
+        return Ok(true);
+    }
+    for entry in std::fs::read_dir(mods)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+        if entry.file_type()?.is_file()
+            && (name.ends_with(".jar") || name.ends_with(".jar.disable"))
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 pub async fn list(http: &Http, root: &Path, client: &str) -> Result<Vec<Mod>> {
     let directory = files::within(&root.join("clients"), client)?;
     let remote = http.url(&format!("files/addmods/{client}/mods.json"))?;

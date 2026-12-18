@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod archive;
+mod crash;
 pub mod download;
 pub mod files;
 pub mod java;

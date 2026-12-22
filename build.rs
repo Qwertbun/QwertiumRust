@@ -64,4 +64,17 @@ fn build_route_agent() {
             .unwrap()
             .success()
     );
+    // Exercise premain with a hostname without depending on external DNS.
+    assert!(
+        tool("java")
+            .arg(format!(
+                "-javaagent:{}=localhost,relay-test.invalid,192.0.2.1",
+                out.join("route.jar").display()
+            ))
+            .arg("-version")
+            .status()
+            .unwrap()
+            .success(),
+        "RouteAgent DNS self-check failed"
+    );
 }
